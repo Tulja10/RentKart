@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -10,29 +10,58 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { tools, negotiatedOffers } from "@/lib/mockData";
 import { MapPin, User, Shield, ArrowLeft, FileText, Download, Zap, CheckCircle, AlertCircle, Edit2, Star, ChevronLeft, ChevronRight } from "lucide-react";
 import { useUser } from "@/context/UserContext";
-import { createOffer } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { toolsAPI, requestsAPI } from "@/lib/api";
 
 const ToolDetails = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
   const { toast } = useToast();
   const { id } = useParams();
-  const tool = tools.find(t => t.id === id);
+  
+  const [tool, setTool] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [showGuide, setShowGuide] = useState(false);
   const [showOfferInput, setShowOfferInput] = useState(false);
   const [offerPrice, setOfferPrice] = useState("");
   const [offerMessage, setOfferMessage] = useState("");
-  const [offers, setOffers] = useState(negotiatedOffers);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showDemoModal, setShowDemoModal] = useState(false);
   const [demoRequestMessage, setDemoRequestMessage] = useState("");
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
+  useEffect(() => {
+    const fetchTool = async () => {
+      if (!id) return;
+      try {
+        const res = await toolsAPI.getById(id);
+        if (res.data) setTool(res.data);
+      } catch (err: any) {
+        toast({ title: "Error", description: err.message, variant: "destructive" });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchTool();
+  }, [id, toast]);
+
   // Check if current user is the owner of this tool
-  const isOwner = currentUser && tool && currentUser.id === tool.owner.id;
+  const isOwner = currentUser && tool && currentUser.id === (tool.owner._id || tool.owner.id);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center">
+          <p className="text-muted-foreground">Loading tool details...</p>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!tool) {
     return (
@@ -51,7 +80,7 @@ const ToolDetails = () => {
     if (!startDate || !endDate) return 0;
     const start = new Date(startDate);
     const end = new Date(endDate);
-    const diffTime = Math.abs(end - start);
+    const diffTime = Math.abs(end.getTime() - start.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return Math.max(1, diffDays);
   };
@@ -74,50 +103,45 @@ const ToolDetails = () => {
     URL.revokeObjectURL(url);
   };
 
-  const handleSubmitOffer = () => {
+  const submitRentalRequest = async (priceToPropose: number, msg?: string) => {
     if (!startDate || !endDate) {
-      toast({ title: "Error", description: "Please select rental dates first" });
+      toast({ title: "Error", description: "Please select rental dates first", variant: "destructive" });
       return;
     }
+    
+    try {
+      await requestsAPI.create({
+        toolId: tool._id || tool.id,
+        proposedPrice: priceToPropose,
+        startDate,
+        endDate,
+        message: msg
+      });
+      
+      setOfferPrice("");
+      setOfferMessage("");
+      setShowOfferInput(false);
+      setShowSuccessModal(true);
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message || "Failed to send request", variant: "destructive" });
+    }
+  };
 
+  const handleSubmitOffer = () => {
     if (!offerPrice || Number(offerPrice) <= 0) {
-      toast({ title: "Error", description: "Please enter a valid price" });
+      toast({ title: "Error", description: "Please enter a valid price", variant: "destructive" });
       return;
     }
-
-    if (!currentUser || !tool) return;
-
-    const newOffer = createOffer(
-      tool.id,
-      currentUser.id,
-      tool.owner.id,
-      Number(offerPrice),
-      totalRentalPrice,
-      startDate,
-      endDate
-    );
-
-    setOffers([...offers, newOffer]);
-    setOfferPrice("");
-    setOfferMessage("");
-    setShowOfferInput(false);
-    setShowSuccessModal(true);
-    toast({ title: "Success", description: "Your negotiation offer has been sent!" });
+    submitRentalRequest(Number(offerPrice), offerMessage);
   };
 
   const handleRentNow = () => {
-    if (!startDate || !endDate) {
-      toast({ title: "Error", description: "Please select rental dates first" });
+    if (!tool.availability?.isAvailable && tool.available !== true) {
+      toast({ title: "Error", description: "This tool is not available", variant: "destructive" });
       return;
     }
-
-    if (!tool.available) {
-      toast({ title: "Error", description: "This tool is not available for selected dates" });
-      return;
-    }
-
-    setShowSuccessModal(true);
-    toast({ title: "Success", description: "Proceeding to booking..." });
+    // Propose full price
+    submitRentalRequest(totalRentalPrice);
   };
 
   const handleRequestDemo = () => {
@@ -125,10 +149,8 @@ const ToolDetails = () => {
       navigate("/signup");
       return;
     }
-
     setShowDemoModal(true);
     setDemoRequestMessage("");
-    toast({ title: "Success", description: "Demo request sent to the owner!" });
   };
 
   return (

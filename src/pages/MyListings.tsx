@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -6,13 +6,29 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Lock, Edit2, Pause, Play, Eye, Trash2, Plus } from "lucide-react";
 import { useUser } from "@/context/UserContext";
-import { sellerListings, tools } from "@/lib/mockData";
+import { toolsAPI } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 const MyListings = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
+  const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<"all" | "Active" | "Paused" | "Inactive">("all");
-  const [listings, setListings] = useState(sellerListings);
+  const [listings, setListings] = useState<any[]>([]);
+
+  useEffect(() => {
+    const fetchListings = async () => {
+      if (currentUser?.mode === "seller") {
+        try {
+          const res = await toolsAPI.getMyListings();
+          if (res.data) setListings(res.data);
+        } catch (err: any) {
+          toast({ title: "Error", description: err.message, variant: "destructive" });
+        }
+      }
+    };
+    fetchListings();
+  }, [currentUser, toast]);
 
   // Access control
   if (!currentUser) {
@@ -41,32 +57,43 @@ const MyListings = () => {
     );
   }
 
-  // Get seller's listings
-  const sellerToolListings = listings.filter(l => l.sellerId === currentUser.id);
-  
   // Filter by status
   const filteredListings = statusFilter === "all"
-    ? sellerToolListings
-    : sellerToolListings.filter(l => l.status === statusFilter);
+    ? listings
+    : listings.filter(l => (l.isPaused ? "Paused" : "Active") === statusFilter);
 
   // Toggle listing status
-  const toggleListingStatus = (listingId: string) => {
-    setListings(listings.map(l =>
-      l.id === listingId
-        ? { ...l, status: l.status === "Active" ? "Paused" : "Active" }
-        : l
-    ));
+  const toggleListingStatus = async (listingId: string) => {
+    try {
+      await toolsAPI.togglePause(listingId);
+      setListings(listings.map(l =>
+        l._id === listingId || l.id === listingId
+          ? { ...l, isPaused: !l.isPaused }
+          : l
+      ));
+      toast({ title: "Success", description: "Listing status updated." });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
   };
 
   // Delete listing
-  const deleteListing = (listingId: string) => {
-    setListings(listings.filter(l => l.id !== listingId));
+  const deleteListing = async (listingId: string) => {
+    if (confirm("Are you sure you want to delete this listing?")) {
+      try {
+        await toolsAPI.delete(listingId);
+        setListings(listings.filter(l => l._id !== listingId && l.id !== listingId));
+        toast({ title: "Success", description: "Listing deleted." });
+      } catch (err: any) {
+        toast({ title: "Error", description: err.message, variant: "destructive" });
+      }
+    }
   };
 
   // Calculate stats
-  const activeCount = sellerToolListings.filter(l => l.status === "Active").length;
-  const totalViews = sellerToolListings.reduce((sum, l) => sum + l.views, 0);
-  const totalBookings = sellerToolListings.reduce((sum, l) => sum + l.bookings, 0);
+  const activeCount = listings.filter(l => !l.isPaused).length;
+  const totalViews = listings.reduce((sum, l) => sum + (l.stats?.views || 0), 0);
+  const totalBookings = listings.reduce((sum, l) => sum + (l.stats?.rentals || 0), 0);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -79,7 +106,7 @@ const MyListings = () => {
             <h1 className="text-3xl font-bold mb-2">My Listings</h1>
             <p className="text-muted-foreground">Manage your tools and track performance</p>
           </div>
-          <Button size="lg" className="flex items-center gap-2">
+          <Button size="lg" className="flex items-center gap-2" onClick={() => navigate("/list-tool")}>
             <Plus className="h-4 w-4" /> Add New Tool
           </Button>
         </div>
@@ -91,7 +118,7 @@ const MyListings = () => {
               <CardTitle className="text-sm font-medium text-muted-foreground">Total Listings</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">{sellerToolListings.length}</div>
+              <div className="text-3xl font-bold">{listings.length}</div>
               <p className="text-xs text-muted-foreground mt-1">{activeCount} active</p>
             </CardContent>
           </Card>
@@ -148,18 +175,18 @@ const MyListings = () => {
         {/* Listings Grid */}
         {filteredListings.length > 0 ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredListings.map(listing => {
-              const tool = tools.find(t => t.id === listing.toolId);
-              if (!tool) return null;
+            {filteredListings.map(tool => {
+              const statusStr = tool.isPaused ? "Paused" : "Active";
+              const listingId = tool._id || tool.id;
 
               const statusColor = {
                 "Active": "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300",
                 "Paused": "bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300",
                 "Inactive": "bg-gray-100 dark:bg-gray-950 text-gray-700 dark:text-gray-300",
-              }[listing.status];
+              }[statusStr];
 
               return (
-                <Card key={listing.id} className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow">
+                <Card key={listingId} className="overflow-hidden flex flex-col h-full hover:shadow-lg transition-shadow">
                   {/* Tool Image */}
                   {tool.images && tool.images[0] && (
                     <div className="relative h-40 bg-muted overflow-hidden">
@@ -169,7 +196,7 @@ const MyListings = () => {
                         className="w-full h-full object-cover hover:scale-105 transition-transform"
                       />
                       <span className={`absolute top-3 right-3 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusColor}`}>
-                        {listing.status}
+                        {statusStr}
                       </span>
                     </div>
                   )}
@@ -197,11 +224,11 @@ const MyListings = () => {
                         <span className="flex items-center gap-1">
                           <Eye className="h-3 w-3" /> Views
                         </span>
-                        <span>{listing.views}</span>
+                        <span>{tool.stats?.views || 0}</span>
                       </div>
                       <div className="flex justify-between items-center text-xs text-muted-foreground">
                         <span>Bookings</span>
-                        <span>{listing.bookings}</span>
+                        <span>{tool.stats?.rentals || 0}</span>
                       </div>
                     </div>
 
@@ -221,7 +248,7 @@ const MyListings = () => {
                         variant="outline"
                         size="sm"
                         className="flex items-center gap-1"
-                        onClick={() => navigate(`/list-tool?edit=${listing.id}`)}
+                        onClick={() => navigate(`/list-tool?edit=${listingId}`)}
                       >
                         <Edit2 className="h-3 w-3" /> Edit
                       </Button>
@@ -229,9 +256,9 @@ const MyListings = () => {
                         variant="outline"
                         size="sm"
                         className="flex items-center gap-1"
-                        onClick={() => toggleListingStatus(listing.id)}
+                        onClick={() => toggleListingStatus(listingId)}
                       >
-                        {listing.status === "Active" ? (
+                        {statusStr === "Active" ? (
                           <>
                             <Pause className="h-3 w-3" /> Pause
                           </>
@@ -246,7 +273,7 @@ const MyListings = () => {
                       variant="outline"
                       size="sm"
                       className="w-full flex items-center gap-1"
-                      onClick={() => navigate(`/tools/${listing.toolId}`)}
+                      onClick={() => navigate(`/tools/${listingId}`)}
                     >
                       <Eye className="h-3 w-3" /> View Details
                     </Button>
@@ -254,7 +281,7 @@ const MyListings = () => {
                       variant="ghost"
                       size="sm"
                       className="w-full text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-1"
-                      onClick={() => deleteListing(listing.id)}
+                      onClick={() => deleteListing(listingId)}
                     >
                       <Trash2 className="h-3 w-3" /> Delete
                     </Button>

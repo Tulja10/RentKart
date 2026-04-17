@@ -39,7 +39,7 @@ export interface ToolOwner {
   memberSince?: string;
 }
 
-export type RentalStatus = "REQUESTED" | "APPROVED" | "BORROWED" | "RETURNED";
+export type RentalStatus = "REQUESTED" | "APPROVED" | "INSPECTION" | "BORROWED" | "RETURNED" | "COMPLETED" | "DAMAGED" | "DISPUTED" | "REJECTED" | "CANCELLED";
 export type DepositStatus = "LOCKED" | "DEDUCTED" | "RELEASED";
 export type VerificationStatus = "NOT_VERIFIED" | "SUBMITTED" | "VERIFIED";
 export type DamageLevel = "NONE" | "MINOR" | "MAJOR";

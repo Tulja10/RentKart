@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { authAPI, userAPI, setToken, getToken, removeToken } from "@/lib/api";
 
 export interface TrustScores {
   buyerScore: number; // 0-100
@@ -43,8 +44,8 @@ interface UserContextType {
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
 const defaultTrustScores: TrustScores = {
-  buyerScore: 85,
-  sellerScore: 78,
+  buyerScore: 50,
+  sellerScore: 50,
 };
 
 const defaultSellerProfile: SellerProfile = {
@@ -58,87 +59,123 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // On mount: check for existing token and fetch user profile
   useEffect(() => {
-    // Load user from localStorage on mount
-    const savedUser = localStorage.getItem("currentUser");
-    if (savedUser) {
-      try {
-        setCurrentUser(JSON.parse(savedUser));
-      } catch {
-        localStorage.removeItem("currentUser");
+    const initAuth = async () => {
+      const token = getToken();
+      if (token) {
+        try {
+          const res = await userAPI.getMe();
+          const u = res.data;
+          const savedMode = localStorage.getItem("userMode") as "buyer" | "seller" | null;
+          setCurrentUser({
+            id: u.id,
+            name: u.name,
+            email: u.email,
+            phone: u.phone,
+            location: u.location,
+            avatar: u.avatar,
+            isSeller: u.isSeller,
+            mode: savedMode || (u.isSeller ? "seller" : "buyer"),
+            trustScores: u.trustScores || defaultTrustScores,
+            sellerProfile: u.sellerProfile || defaultSellerProfile,
+            emailVerified: u.emailVerified,
+            phoneVerified: u.phoneVerified,
+            createdAt: u.createdAt,
+          });
+        } catch {
+          // Token invalid/expired — clear it
+          removeToken();
+          localStorage.removeItem("userMode");
+        }
       }
-    }
-    setIsLoading(false);
+      setIsLoading(false);
+    };
+    initAuth();
   }, []);
 
   const login = async (email: string, password: string) => {
-    // Mock login - in a real app, this would call an API
-    const mockUser: CurrentUser = {
-      id: "current-user",
-      name: "Demo User",
-      email: email,
-      phone: "+91 98765 43210",
-      location: "Bengaluru, India",
-      isSeller: true,
-      mode: "buyer", // Default to buyer mode - user can switch to seller mode
-      trustScores: defaultTrustScores,
-      sellerProfile: { ...defaultSellerProfile, isRegistered: true, verificationStatus: "verified", bankAccountLinked: true },
-      emailVerified: true,
-      phoneVerified: true,
-      createdAt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(), // 90 days ago
+    const res = await authAPI.login({ email, password });
+    const { token, user: u } = res.data;
+    setToken(token);
+    const userObj: CurrentUser = {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      phone: u.phone,
+      location: u.location,
+      avatar: u.avatar,
+      isSeller: u.isSeller,
+      mode: u.mode || "buyer",
+      trustScores: u.trustScores || defaultTrustScores,
+      sellerProfile: u.sellerProfile || defaultSellerProfile,
+      emailVerified: u.emailVerified,
+      phoneVerified: u.phoneVerified,
+      createdAt: u.createdAt,
     };
-    setCurrentUser(mockUser);
-    localStorage.setItem("currentUser", JSON.stringify(mockUser));
+    setCurrentUser(userObj);
+    localStorage.setItem("userMode", userObj.mode);
   };
 
   const signup = async (name: string, email: string, phone: string, password: string, startAsRole: "buyer" | "seller") => {
-    // Mock signup - in a real app, this would call an API
-    const newUser: CurrentUser = {
-      id: `user-${Date.now()}`,
-      name: name,
-      email: email,
-      phone: phone,
-      isSeller: startAsRole === "seller",
-      mode: startAsRole,
-      trustScores: defaultTrustScores,
-      sellerProfile: startAsRole === "seller" ? { ...defaultSellerProfile, isRegistered: true, verificationStatus: "pending" } : defaultSellerProfile,
-      emailVerified: false,
-      phoneVerified: false,
-      createdAt: new Date().toISOString(),
+    const res = await authAPI.signup({ name, email, phone, password, startAsRole });
+    const { token, user: u } = res.data;
+    setToken(token);
+    const userObj: CurrentUser = {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      phone: u.phone,
+      location: u.location,
+      avatar: u.avatar,
+      isSeller: u.isSeller,
+      mode: u.mode || startAsRole,
+      trustScores: u.trustScores || defaultTrustScores,
+      sellerProfile: u.sellerProfile || defaultSellerProfile,
+      emailVerified: u.emailVerified,
+      phoneVerified: u.phoneVerified,
+      createdAt: u.createdAt,
     };
-    setCurrentUser(newUser);
-    localStorage.setItem("currentUser", JSON.stringify(newUser));
+    setCurrentUser(userObj);
+    localStorage.setItem("userMode", userObj.mode);
   };
 
   const logout = () => {
     setCurrentUser(null);
-    localStorage.removeItem("currentUser");
+    removeToken();
+    localStorage.removeItem("userMode");
   };
 
   const switchMode = (newMode: "buyer" | "seller") => {
     if (currentUser) {
-      // Only allow switching to seller mode if registered as seller
       if (newMode === "seller" && !currentUser.isSeller) {
         console.warn("User is not registered as a seller");
         return;
       }
-      const updatedUser = {
-        ...currentUser,
-        mode: newMode,
-      };
+      const updatedUser = { ...currentUser, mode: newMode };
       setCurrentUser(updatedUser);
-      localStorage.setItem("currentUser", JSON.stringify(updatedUser));
+      localStorage.setItem("userMode", newMode);
+      // Notify backend (fire-and-forget)
+      userAPI.switchMode(newMode).catch(() => {});
     }
   };
 
-  const updateProfile = (updates: Partial<CurrentUser>) => {
+  const updateProfile = async (updates: Partial<CurrentUser>) => {
     if (currentUser) {
-      const updatedUser = {
-        ...currentUser,
-        ...updates,
-      };
-      setCurrentUser(updatedUser);
-      localStorage.setItem("currentUser", JSON.stringify(updatedUser));
+      try {
+        const res = await userAPI.updateProfile(updates as any);
+        const u = res.data;
+        setCurrentUser({
+          ...currentUser,
+          name: u.name || currentUser.name,
+          phone: u.phone || currentUser.phone,
+          location: u.location || currentUser.location,
+          avatar: u.avatar || currentUser.avatar,
+        });
+      } catch {
+        // Fallback to local update
+        setCurrentUser({ ...currentUser, ...updates });
+      }
     }
   };
 
@@ -152,23 +189,30 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       };
       setCurrentUser(updatedUser);
-      localStorage.setItem("currentUser", JSON.stringify(updatedUser));
     }
   };
 
-  const registerAsSeller = (updates: Partial<SellerProfile>) => {
+  const registerAsSeller = async (updates: Partial<SellerProfile>) => {
     if (currentUser) {
-      const updatedUser = {
-        ...currentUser,
-        isSeller: true,
-        sellerProfile: {
-          ...currentUser.sellerProfile,
-          ...updates,
-          isRegistered: true,
-        },
-      };
-      setCurrentUser(updatedUser);
-      localStorage.setItem("currentUser", JSON.stringify(updatedUser));
+      try {
+        await userAPI.registerSeller({ bankAccountLinked: updates.bankAccountLinked });
+        setCurrentUser({
+          ...currentUser,
+          isSeller: true,
+          sellerProfile: {
+            ...currentUser.sellerProfile,
+            ...updates,
+            isRegistered: true,
+          },
+        });
+      } catch {
+        // Fallback local
+        setCurrentUser({
+          ...currentUser,
+          isSeller: true,
+          sellerProfile: { ...currentUser.sellerProfile, ...updates, isRegistered: true },
+        });
+      }
     }
   };
 

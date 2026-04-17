@@ -9,6 +9,7 @@ import { categories } from "@/lib/mockData";
 import { Upload, ImagePlus, FileText, Lock, AlertCircle, Check, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { useToast } from "@/hooks/use-toast";
+import { toolsAPI } from "@/lib/api";
 
 interface FormErrors {
   toolName?: string;
@@ -208,23 +209,52 @@ const ListTool = () => {
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!validateForm()) {
-      toast({ title: "Error", description: "Please fix the errors in the form" });
+      toast({ title: "Error", description: "Please fix the errors in the form", variant: "destructive" });
       return;
     }
 
-    // Mock submission
-    toast({
-      title: "Success",
-      description: "Tool listed successfully! You'll be redirected to your listings.",
-    });
+    try {
+      const payload = {
+        name: formData.toolName,
+        description: formData.description,
+        category: selectedCategory,
+        subcategory: formData.subcategory || undefined,
+        pricePerDay: Number(formData.pricePerDay),
+        deposit: Number(formData.deposit),
+        location: formData.location,
+        // Send base64 strings (API handles limit automatically or stores URLs if it were s3)
+        images: images,
+        condition: formData.condition,
+        // Map UI dates to API structure
+        availability: {
+          isAvailable: true,
+          unavailableDates: unavailableDates,
+          minDays: Number(formData.minDays),
+          maxDays: Number(formData.maxDays) || undefined,
+        }
+      };
 
-    setTimeout(() => {
-      navigate("/my-listings");
-    }, 1500);
+      await toolsAPI.create(payload);
+
+      toast({
+        title: "Success",
+        description: "Tool listed successfully! You'll be redirected to your listings.",
+      });
+
+      setTimeout(() => {
+        navigate("/my-listings");
+      }, 1500);
+    } catch (error: any) {
+      toast({
+        title: "Error listing tool",
+        description: error.message || "Something went wrong.",
+        variant: "destructive"
+      });
+    }
   };
 
   const getDaysInMonth = (date: Date) => {

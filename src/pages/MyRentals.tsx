@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -7,8 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Clock, AlertCircle, CheckCircle, MessageSquare, Eye, Zap } from "lucide-react";
 import { useUser } from "@/context/UserContext";
-import { myRentals, Rental } from "@/lib/mockData";
+import { myRentals as mockRentals, Rental } from "@/lib/mockData";
 import { ExtendRentalDialog } from "@/components/ExtendRentalDialog";
+import { rentalsAPI } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 const MyRentals = () => {
   const navigate = useNavigate();
@@ -16,9 +18,25 @@ const MyRentals = () => {
   const [statusFilter, setStatusFilter] = useState<"all" | "REQUESTED" | "APPROVED" | "BORROWED">("all");
   const [extendDialogOpen, setExtendDialogOpen] = useState(false);
   const [selectedRentalForExtend, setSelectedRentalForExtend] = useState<Rental | null>(null);
+  const [rentals, setRentals] = useState(mockRentals);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const fetch = async () => {
+      try {
+        const res = await rentalsAPI.getMyRentals();
+        if (res.data && res.data.length > 0) {
+          setRentals(res.data);
+        }
+      } catch {
+        // fallback to mock
+      }
+    };
+    if (currentUser) fetch();
+  }, [currentUser]);
 
   // Filter for active and upcoming rentals only (exclude RETURNED)
-  const activeRentals = myRentals.filter(r => r.status !== "RETURNED");
+  const activeRentals = rentals.filter(r => r.status !== "RETURNED" && r.status !== "COMPLETED");
 
   // Apply status filter
   const filteredRentals = statusFilter === "all"
@@ -226,7 +244,7 @@ const MyRentals = () => {
                           size="sm"
                           variant="outline"
                           className="w-full flex items-center gap-2"
-                          onClick={() => navigate(`/tools/${rental.tool.id}`)}
+                          onClick={() => navigate(`/tools/${rental.tool._id || rental.tool.id}`)}
                         >
                           <Eye className="h-4 w-4" /> View Details
                         </Button>
@@ -240,18 +258,91 @@ const MyRentals = () => {
                             <MessageSquare className="h-4 w-4" /> Chat with Owner
                           </Button>
                         )}
-                        {rental.status === "BORROWED" && (
-                          <Button
+
+                        {/* FSM Transitions */}
+                        {rental.status === "APPROVED" && (
+                          <Button 
+                            className="w-full bg-blue-600 hover:bg-blue-700 text-white" 
                             size="sm"
-                            variant="outline"
-                            className="w-full"
-                            onClick={() => {
-                              setSelectedRentalForExtend(rental);
-                              setExtendDialogOpen(true);
+                            onClick={async () => {
+                              try {
+                                await rentalsAPI.inspect(rental._id || rental.id);
+                                toast({ title: "Success", description: "Inspection started" });
+                                window.location.reload();
+                              } catch(err: any) {
+                                toast({ title: "Error", description: err.message, variant: "destructive" });
+                              }
                             }}
                           >
-                            Extend Rental
+                            Inspect Tool
                           </Button>
+                        )}
+
+                        {rental.status === "INSPECTION" && (
+                          <div className="flex gap-2 w-full">
+                            <Button 
+                              className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs px-2" 
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  await rentalsAPI.acceptCondition(rental._id || rental.id, { conditionNotes: "Looks good" });
+                                  toast({ title: "Success", description: "Condition accepted. Rental started!" });
+                                  window.location.reload();
+                                } catch(err: any) {
+                                  toast({ title: "Error", description: err.message, variant: "destructive" });
+                                }
+                              }}
+                            >
+                              Accept Condition
+                            </Button>
+                            <Button 
+                              variant="destructive" 
+                              size="sm" 
+                              className="flex-1 text-xs px-2"
+                              onClick={async () => {
+                                try {
+                                  await rentalsAPI.rejectCondition(rental._id || rental.id, { reason: "Damaged tool" });
+                                  toast({ title: "Success", description: "Rental cancelled." });
+                                  window.location.reload();
+                                } catch(err: any) {
+                                  toast({ title: "Error", description: err.message, variant: "destructive" });
+                                }
+                              }}
+                            >
+                              Reject Condition
+                            </Button>
+                          </div>
+                        )}
+
+                        {rental.status === "BORROWED" && (
+                          <div className="flex flex-col gap-2">
+                            <Button 
+                              className="w-full bg-yellow-600 hover:bg-yellow-700 text-white" 
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  await rentalsAPI.returnTool(rental._id || rental.id);
+                                  toast({ title: "Success", description: "Tool returned to owner." });
+                                  window.location.reload();
+                                } catch(err: any) {
+                                  toast({ title: "Error", description: err.message, variant: "destructive" });
+                                }
+                              }}
+                            >
+                              Return Tool
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="w-full"
+                              onClick={() => {
+                                setSelectedRentalForExtend(rental);
+                                setExtendDialogOpen(true);
+                              }}
+                            >
+                              Extend Rental
+                            </Button>
+                          </div>
                         )}
                       </div>
                     </div>

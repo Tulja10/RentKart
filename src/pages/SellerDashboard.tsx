@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -5,101 +6,83 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useUser } from "@/context/UserContext";
 import { ShoppingBag, Bell, Star, AlertCircle, CheckCircle, ArrowRight } from "lucide-react";
+import { dashboardAPI, toolsAPI, requestsAPI, rentalsAPI } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 const SellerDashboard = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
+  const { toast } = useToast();
 
-  // Mock data for seller
-  const myListings = [
-    {
-      id: "list-1",
-      name: "Cordless Drill",
-      price: 350,
-      views: 245,
-      status: "Active" as const,
-      availability: "Available",
-    },
-    {
-      id: "list-2",
-      name: "Extension Ladder",
-      price: 200,
-      views: 189,
-      status: "Active" as const,
-      availability: "Available",
-    },
-    {
-      id: "list-3",
-      name: "Jigsaw",
-      price: 280,
-      views: 156,
-      status: "Paused" as const,
-      availability: "Out of stock",
-    },
-  ];
+  const [stats, setStats] = useState<any>(null);
+  const [activeRentals, setActiveRentals] = useState<any[]>([]);
+  const [myListings, setMyListings] = useState<any[]>([]);
+  const [pendingRequests, setPendingRequests] = useState<any[]>([]);
 
-
-  const activeRentals = [
-    {
-      id: "rental-1",
-      toolName: "Cordless Drill",
-      buyerName: "John Doe",
-      rentalStartDate: "2025-01-15",
-      expectedReturnDate: "2025-01-20",
-      status: "Active",
-      daysLeft: 2,
-    },
-    {
-      id: "rental-2",
-      toolName: "Extension Ladder",
-      buyerName: "Sarah Smith",
-      rentalStartDate: "2025-01-18",
-      expectedReturnDate: "2025-01-22",
-      status: "Active",
-      daysLeft: 4,
-    },
-    {
-      id: "rental-3",
-      toolName: "Power Drill",
-      buyerName: "Mike Johnson",
-      rentalStartDate: "2025-01-10",
-      expectedReturnDate: "2025-01-19",
-      status: "Active",
-      daysLeft: 1,
-    },
-  ];
-
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [dashRes, listingsRes, reqsRes] = await Promise.all([
+          dashboardAPI.getSeller(),
+          toolsAPI.getMyListings(),
+          requestsAPI.getReceived()
+        ]);
+        
+        if (dashRes.data) {
+          setStats(dashRes.data.stats);
+          setActiveRentals(dashRes.data.recentRentals || []);
+        }
+        if (listingsRes.data) setMyListings(listingsRes.data);
+        if (reqsRes.data) {
+          setPendingRequests(reqsRes.data.filter((r: any) => r.status === "PENDING"));
+        }
+      } catch (err) {
+        console.error("Failed to load seller dashboard", err);
+      }
+    };
+    if (currentUser?.mode === "seller") {
+      fetchData();
+    }
+  }, [currentUser]);
 
   // Action items for seller
-  const actionItems = [
-    {
+  const actionItems = [];
+  
+  if (pendingRequests.length > 0) {
+    actionItems.push({
       id: "action-1",
       type: "pending-request" as const,
-      title: "2 Pending Requests",
-      description: "You have 2 requests awaiting your response",
+      title: `${pendingRequests.length} Pending Request${pendingRequests.length > 1 ? 's' : ''}`,
+      description: "You have requests awaiting your response",
       icon: Bell,
       priority: "high" as const,
       cta: { label: "Review Requests", href: "/requests" },
-    },
-    {
+    });
+  }
+
+  if (myListings.length === 0) {
+    actionItems.push({
       id: "action-2",
-      type: "incomplete-listing" as const,
-      title: "1 Incomplete Listing",
-      description: "Finish setting up your Extension Ladder listing",
+      type: "no-listing" as const,
+      title: "No Listings Yet",
+      description: "Create your first listing to start earning offline",
       icon: AlertCircle,
       priority: "medium" as const,
-      cta: { label: "Complete Listing", href: "/list-tool" },
-    },
-    {
+      cta: { label: "Add Tool", href: "/list-tool" },
+    });
+  }
+
+  if (currentUser && !currentUser.kycConfigured) {
+    actionItems.push({
       id: "action-3",
       type: "kycNotVerified" as const,
       title: "KYC Verification Pending",
       description: "Complete your KYC to ensure smooth payouts",
       icon: CheckCircle,
       priority: "medium" as const,
-      cta: { label: "Check Status", href: "/seller-profile" },
-    },
-  ];
+      cta: { label: "Check Status", href: "/account" },
+    });
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -126,22 +109,63 @@ const SellerDashboard = () => {
               <p className="text-sm text-muted-foreground mt-1">Tools currently rented</p>
             </div>
             <div className="space-y-3">
+              {activeRentals.length === 0 && (
+                <p className="text-sm text-muted-foreground">No active rentals right now.</p>
+              )}
               {activeRentals.map(rental => (
-                <div key={rental.id} className="border border-border/60 rounded-lg p-4 hover:bg-muted/50 transition-colors">
+                <div key={rental._id || rental.id} className="border border-border/60 rounded-lg p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex-1">
-                      <h4 className="font-semibold text-sm mb-1">{rental.toolName}</h4>
-                      <p className="text-xs text-muted-foreground mb-2">Rented by: <span className="font-medium text-foreground">{rental.buyerName}</span></p>
-                      <p className="text-xs text-muted-foreground">Rental Period: {rental.rentalStartDate} → {rental.expectedReturnDate}</p>
+                      <h4 className="font-semibold text-sm mb-1">{rental.tool?.name || "Unknown Tool"}</h4>
+                      <p className="text-xs text-muted-foreground mb-2">Rented by: <span className="font-medium text-foreground">{rental.buyer?.name || "Unknown"}</span></p>
+                      <p className="text-xs text-muted-foreground">Rental Period: {new Date(rental.startDate).toLocaleDateString()} → {new Date(rental.endDate).toLocaleDateString()}</p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="text-lg font-bold text-success">{rental.daysLeft}</p>
-                        <p className="text-xs text-muted-foreground">days left</p>
-                      </div>
-                      <div className="px-3 py-1 rounded-full bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300 text-xs font-medium">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="px-3 py-1 rounded-full bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300 text-xs font-medium whitespace-nowrap">
                         {rental.status}
                       </div>
+
+                      {rental.status === "RETURNED" && (
+                        <div className="flex gap-2">
+                          <Button 
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs px-2 h-7" 
+                            size="sm"
+                            onClick={async () => {
+                              try {
+                                await rentalsAPI.complete(rental._id || rental.id);
+                                toast({ title: "Success", description: "Rental marked as completed." });
+                                window.location.reload();
+                              } catch(err: any) {
+                                toast({ title: "Error", description: err.message, variant: "destructive" });
+                              }
+                            }}
+                          >
+                            Confirm OK
+                          </Button>
+                          <Button 
+                            variant="destructive" 
+                            size="sm" 
+                            className="text-xs px-2 h-7"
+                            onClick={async () => {
+                              const dmgNotes = prompt("Enter damage description:");
+                              if (!dmgNotes) return;
+                              const dmgCostStr = prompt("Enter estimated damage cost (₹):");
+                              const dmgCost = Number(dmgCostStr);
+                              if (isNaN(dmgCost) || dmgCost <= 0) return;
+                              
+                              try {
+                                await rentalsAPI.reportDamage(rental._id || rental.id, { damageNotes: dmgNotes, damageCost: dmgCost });
+                                toast({ title: "Success", description: "Damage reported." });
+                                window.location.reload();
+                              } catch(err: any) {
+                                toast({ title: "Error", description: err.message, variant: "destructive" });
+                              }
+                            }}
+                          >
+                            Report Damage
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -279,21 +303,28 @@ const SellerDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {myListings.slice(0, 3).map(listing => (
-                  <div key={listing.id} className="flex items-center justify-between pb-3 border-b border-border/60 last:border-b-0">
-                    <div>
-                      <p className="font-medium text-sm">{listing.name}</p>
-                      <p className="text-xs text-muted-foreground">{listing.availability}</p>
+                {myListings.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No tools listed yet.</p>
+                )}
+                {myListings.slice(0, 3).map(listing => {
+                  const statusStr = listing.isPaused ? "Paused" : "Active";
+                  const availableStr = listing.availability?.isAvailable ? "Available" : "Unavailable";
+                  return (
+                    <div key={listing._id || listing.id} className="flex items-center justify-between pb-3 border-b border-border/60 last:border-b-0">
+                      <div>
+                        <p className="font-medium text-sm">{listing.name}</p>
+                        <p className="text-xs text-muted-foreground">{availableStr}</p>
+                      </div>
+                      <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+                        statusStr === "Active"
+                          ? "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300"
+                          : "bg-gray-100 dark:bg-gray-950 text-gray-700 dark:text-gray-300"
+                      }`}>
+                        {statusStr}
+                      </span>
                     </div>
-                    <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-                      listing.status === "Active"
-                        ? "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300"
-                        : "bg-gray-100 dark:bg-gray-950 text-gray-700 dark:text-gray-300"
-                    }`}>
-                      {listing.status}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </CardContent>
           </Card>

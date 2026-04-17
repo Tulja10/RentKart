@@ -1,9 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { ToolCard } from "@/components/ToolCard";
 import { RentalRequestModal } from "@/components/RentalRequestModal";
-import { tools, categories } from "@/lib/mockData";
+import { tools as mockTools, categories } from "@/lib/mockData";
+import { toolsAPI } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,16 +26,38 @@ const BrowseTools = () => {
   const [showFilters, setShowFilters] = useState(false);
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [selectedToolForRequest, setSelectedToolForRequest] = useState<Tool | null>(null);
+  const [tools, setTools] = useState<Tool[]>(mockTools);
+
+  // Fetch tools from API on mount
+  useEffect(() => {
+    const fetchTools = async () => {
+      try {
+        const params: Record<string, string> = {};
+        if (selectedCategory) params.category = selectedCategory;
+        if (sortBy === "cheapest") params.sort = "cheapest";
+        if (availableOnly) params.available = "true";
+        const res = await toolsAPI.browse(params);
+        if (res.data && res.data.length > 0) {
+          setTools(res.data);
+        }
+      } catch {
+        // Fallback to mock data silently
+      }
+    };
+    fetchTools();
+  }, [selectedCategory, sortBy, availableOnly]);
 
   const filtered = useMemo(() => {
     let result = [...tools];
     if (selectedCategory) result = result.filter(t => t.category === selectedCategory);
     result = result.filter(t => t.pricePerDay >= priceRange[0] && t.pricePerDay <= priceRange[1]);
-    result = result.filter(t => t.distance <= maxDistance);
+    if (typeof result[0]?.distance === 'number') {
+      result = result.filter(t => t.distance <= maxDistance);
+    }
     if (availableOnly) result = result.filter(t => t.available);
-    result.sort((a, b) => sortBy === "nearest" ? a.distance - b.distance : a.pricePerDay - b.pricePerDay);
+    result.sort((a, b) => sortBy === "nearest" ? (a.distance || 0) - (b.distance || 0) : a.pricePerDay - b.pricePerDay);
     return result;
-  }, [selectedCategory, priceRange, maxDistance, availableOnly, sortBy]);
+  }, [tools, selectedCategory, priceRange, maxDistance, availableOnly, sortBy]);
 
   const handleRequestRental = (tool: Tool) => {
     setSelectedToolForRequest(tool);

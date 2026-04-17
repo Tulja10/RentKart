@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -6,45 +6,43 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useUser } from "@/context/UserContext";
 import { Package, ShoppingBag, Bell, Heart, Star, MessageSquare } from "lucide-react";
-import { myRentals, tools } from "@/lib/mockData";
+import { dashboardAPI, rentalsAPI, requestsAPI, wishlistAPI } from "@/lib/api";
 
 const BuyerDashboard = () => {
   const { currentUser } = useUser();
   const [selectedTab, setSelectedTab] = useState("rentals");
 
-  // Mock data for buyer
-  const myOrders = myRentals.filter(r => r.status === "BORROWED").slice(0, 3);
-  const requestsSent = [
-    {
-      id: "req-1",
-      toolId: "tool-1",
-      toolName: "Cordless Drill",
-      ownerName: "John Doe",
-      proposedPrice: 300,
-      originalPrice: 350,
-      startDate: "2025-01-20",
-      endDate: "2025-01-22",
-      status: "Pending" as const,
-      sentDate: "2025-01-15",
-    },
-    {
-      id: "req-2",
-      toolId: "tool-5",
-      toolName: "Extension Ladder",
-      ownerName: "Sarah Smith",
-      proposedPrice: 150,
-      originalPrice: 200,
-      startDate: "2025-01-25",
-      endDate: "2025-01-26",
-      status: "Accepted" as const,
-      sentDate: "2025-01-14",
-    },
-  ];
+  const [stats, setStats] = useState<any>(null);
+  const [activeRentals, setActiveRentals] = useState<any[]>([]);
+  const [myOrders, setMyOrders] = useState<any[]>([]);
+  const [requestsSent, setRequestsSent] = useState<any[]>([]);
+  const [wishlistItems, setWishlistItems] = useState<any[]>([]);
 
-  const wishlistItems = [
-    { id: "wish-1", toolName: "Circular Saw", ownerName: "Mike Johnson", price: 450, distance: "2 km" },
-    { id: "wish-2", toolName: "Jigsaw", ownerName: "Emma Davis", price: 250, distance: "5 km" },
-  ];
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [dashRes, rentalsRes, reqsRes, wishRes] = await Promise.all([
+          dashboardAPI.getBuyer(),
+          rentalsAPI.getMyRentals(),
+          requestsAPI.getSent(),
+          wishlistAPI.get()
+        ]);
+        
+        if (dashRes.data) setStats(dashRes.data.stats);
+        
+        if (rentalsRes.data) {
+          setActiveRentals(rentalsRes.data.filter((r: any) => r.status !== "COMPLETED" && r.status !== "RETURNED"));
+          setMyOrders(rentalsRes.data.filter((r: any) => r.status === "COMPLETED" || r.status === "RETURNED"));
+        }
+        
+        if (reqsRes.data) setRequestsSent(reqsRes.data);
+        if (wishRes.data) setWishlistItems(wishRes.data);
+      } catch (err) {
+        console.error("Failed to load dashboard data", err);
+      }
+    };
+    fetchData();
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -116,19 +114,19 @@ const BuyerDashboard = () => {
           <TabsContent value="rentals" className="space-y-4">
             <div>
               <h3 className="text-lg font-semibold mb-4">Active Rentals</h3>
-              {myRentals.filter(r => r.status === "BORROWED").length > 0 ? (
+              {activeRentals.length > 0 ? (
                 <div className="space-y-3">
-                  {myRentals.filter(r => r.status === "BORROWED").map(rental => (
+                  {activeRentals.map(rental => (
                     <Card key={rental.id} className="border-border/60">
                       <CardContent className="p-4">
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                           <div>
-                            <h4 className="font-semibold">{rental.tool.name}</h4>
+                            <h4 className="font-semibold">{rental.tool?.name}</h4>
                             <p className="text-sm text-muted-foreground mt-1">
                               {rental.startDate} to {rental.endDate}
                             </p>
                             <p className="text-sm text-muted-foreground mt-1">
-                              Owner: <span className="font-medium text-foreground">{rental.borrower?.name}</span>
+                              Owner: <span className="font-medium text-foreground">{rental.tool?.owner?.name}</span>
                             </p>
                             <div className="flex gap-2 mt-2">
                               <span className="inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 px-2.5 py-0.5 text-xs font-medium">

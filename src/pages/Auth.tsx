@@ -30,18 +30,20 @@ const Register = () => {
     try {
       await login(email, password);
       navigate("/browse");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Login failed:", error);
+      alert(error.message || "Login failed. Please check your credentials.");
     }
   };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await signup(name, email, phone, password, userType === "seller");
+      await signup(name, email, phone, password, userType);
       navigate("/browse");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Signup failed:", error);
+      alert(error.message || "Signup failed. Please try again.");
     }
   };
 

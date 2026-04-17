@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -8,84 +8,72 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { useUser } from "@/context/UserContext";
 import { Bell, Clock, CheckCircle, XCircle, Star, MessageSquare, AlertCircle, User } from "lucide-react";
-import { tools, requests as mockRequests, owners } from "@/lib/mockData";
 import { useToast } from "@/hooks/use-toast";
+import { requestsAPI } from "@/lib/api";
 
 const RequestsPage = () => {
   const { currentUser } = useUser();
   const { toast } = useToast();
   const [selectedTab, setSelectedTab] = useState("all");
   const [showBuyerProfile, setShowBuyerProfile] = useState(false);
-  const [selectedBuyer, setSelectedBuyer] = useState<typeof owners[0] | null>(null);
-  const [requestStates, setRequestStates] = useState<{ [key: string]: string }>({});
+  const [selectedBuyer, setSelectedBuyer] = useState<any | null>(null);
+  
+  const [sentRequests, setSentRequests] = useState<any[]>([]);
+  const [receivedRequests, setReceivedRequests] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Filter requests based on role
-  const buyerRequestsSent = mockRequests.filter(r => r.buyerId === currentUser?.id).map(req => {
-    const tool = tools.find(t => t.id === req.toolId);
-    const seller = owners.find(o => o.id === req.sellerId);
-    const startDate = new Date(req.startDate);
-    const endDate = new Date(req.endDate);
-    const daysRemaining = Math.ceil((new Date(req.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-
-    return {
-      id: req.id,
-      toolName: tool?.name || "Unknown Tool",
-      toolImage: tool?.images[0],
-      ownerName: seller?.name || "Unknown",
-      ownerScore: seller?.trustScore || 0,
-      proposedPrice: req.proposedPrice,
-      originalPrice: tool ? tool.pricePerDay * Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) : 0,
-      startDate: req.startDate,
-      endDate: req.endDate,
-      status: req.status as const,
-      sentDate: req.createdAt,
-      daysToExpire: Math.max(0, daysRemaining),
-      message: req.message || "",
-    };
-  });
-
-  const incomingRequests = mockRequests.filter(r => {
-    const tool = tools.find(t => t.id === r.toolId);
-    return tool && tool.owner.id === currentUser?.id;
-  }).map(req => {
-    const tool = tools.find(t => t.id === req.toolId);
-    const buyer = owners.find(o => o.id === req.buyerId);
-    const startDate = new Date(req.startDate);
-    const endDate = new Date(req.endDate);
-
-    return {
-      id: req.id,
-      toolName: tool?.name || "Unknown Tool",
-      toolImage: tool?.images[0],
-      buyerId: req.buyerId,
-      buyerName: buyer?.name || "Unknown",
-      buyerScore: buyer?.trustScore || 0,
-      proposedPrice: req.proposedPrice,
-      listedPrice: tool ? tool.pricePerDay * Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) : 0,
-      startDate: req.startDate,
-      endDate: req.endDate,
-      status: req.status as const,
-      receivedDate: req.createdAt,
-      message: req.message || "",
-    };
-  });
-
-  const handleCancelRequest = (requestId: string) => {
-    setRequestStates({ ...requestStates, [requestId]: "CANCELLED" });
-    toast({ title: "Success", description: "Request cancelled" });
+  const fetchRequests = async () => {
+    if (!currentUser) return;
+    try {
+      if (currentUser.mode === "buyer") {
+        const res = await requestsAPI.getSent();
+        if (res.data) setSentRequests(res.data);
+      } else {
+        const res = await requestsAPI.getReceived();
+        if (res.data) setReceivedRequests(res.data);
+      }
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleAcceptRequest = (requestId: string) => {
-    setRequestStates({ ...requestStates, [requestId]: "ACCEPTED" });
-    toast({ title: "Success", description: "Request accepted" });
+  useEffect(() => {
+    fetchRequests();
+  }, [currentUser, currentUser?.mode]);
+
+  const handleCancelRequest = async (requestId: string) => {
+    try {
+      await requestsAPI.cancel(requestId);
+      toast({ title: "Success", description: "Request cancelled" });
+      fetchRequests();
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
   };
 
-  const handleRejectRequest = (requestId: string) => {
-    setRequestStates({ ...requestStates, [requestId]: "REJECTED" });
-    toast({ title: "Success", description: "Request rejected" });
+  const handleAcceptRequest = async (requestId: string) => {
+    try {
+      await requestsAPI.accept(requestId);
+      toast({ title: "Success", description: "Request accepted" });
+      fetchRequests();
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
   };
 
-  const handleViewBuyerProfile = (buyer: typeof owners[0]) => {
+  const handleRejectRequest = async (requestId: string) => {
+    try {
+      await requestsAPI.reject(requestId);
+      toast({ title: "Success", description: "Request rejected" });
+      fetchRequests();
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleViewBuyerProfile = (buyer: any) => {
     setSelectedBuyer(buyer);
     setShowBuyerProfile(true);
   };
@@ -103,13 +91,60 @@ const RequestsPage = () => {
   }
 
   const isBuyerMode = currentUser.mode === "buyer";
-  const requests = isBuyerMode ? buyerRequestsSent : incomingRequests;
+  
+  // Map API response to UI shape
+  const mapApiRequestToUi = (req: any, isIncoming: boolean) => {
+    const tool = req.tool || {};
+    const owner = tool.owner || {};
+    const buyer = req.buyer || {};
+    const startDate = new Date(req.startDate);
+    const endDate = new Date(req.endDate);
+    const days = Math.ceil((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) || 1;
+    const expiresAt = new Date(req.status === 'PENDING' ? req.createdAt : Date.now()).getTime() + 24*60*60*1000;
+    const daysRemaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / (1000 * 60 * 60 * 24)));
+
+    if (isIncoming) {
+      return {
+        id: req._id || req.id,
+        toolName: tool.name || "Unknown Tool",
+        toolImage: tool.images?.[0],
+        buyerId: buyer._id || buyer.id,
+        buyerName: buyer.name || "Unknown",
+        buyerScore: buyer.trustScores?.buyerScore || 50,
+        proposedPrice: req.proposedPrice,
+        listedPrice: (tool.pricePerDay || 0) * days,
+        startDate: req.startDate.split('T')[0],
+        endDate: req.endDate.split('T')[0],
+        status: req.status,
+        receivedDate: req.createdAt,
+        message: req.message || "",
+      };
+    } else {
+      return {
+        id: req._id || req.id,
+        toolName: tool.name || "Unknown Tool",
+        toolImage: tool.images?.[0],
+        ownerName: owner.name || "Unknown",
+        ownerScore: owner.trustScores?.sellerScore || 50,
+        proposedPrice: req.proposedPrice,
+        originalPrice: (tool.pricePerDay || 0) * days,
+        startDate: req.startDate.split('T')[0],
+        endDate: req.endDate.split('T')[0],
+        status: req.status,
+        sentDate: req.createdAt,
+        daysToExpire: daysRemaining,
+        message: req.message || "",
+      };
+    }
+  };
+
+  const currentRequests = isBuyerMode 
+    ? sentRequests.map(r => mapApiRequestToUi(r, false)) 
+    : receivedRequests.map(r => mapApiRequestToUi(r, true));
+
   const filteredRequests = selectedTab === "all"
-    ? requests
-    : requests.filter(r => {
-        const currentStatus = requestStates[r.id] || r.status;
-        return currentStatus.toLowerCase() === selectedTab;
-      });
+    ? currentRequests
+    : currentRequests.filter(r => r.status.toLowerCase() === selectedTab);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
