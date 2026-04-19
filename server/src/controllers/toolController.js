@@ -5,7 +5,7 @@
 const { validationResult } = require('express-validator');
 const Tool = require('../models/Tool');
 const { success, error, paginated } = require('../utils/response');
-const { sortByDistance, buildGeoQuery } = require('../services/geoService');
+const { sortByDistance, buildGeoQuery, getBoundingBox, haversineDistance } = require('../services/geoService');
 
 /**
  * POST /api/tools
@@ -100,48 +100,58 @@ const getTools = async (req, res, next) => {
       sortOrder = { createdAt: -1 }; // Default: newest first
     }
 
-    // If geo coordinates provided, use proximity search
+    // If geo coordinates provided, use bounding box filter
     if (lat && lng && maxDistance) {
-      // Use MongoDB $near for geo search
-      query.coordinates = {
-        $near: {
-          $geometry: {
-            type: 'Point',
-            coordinates: [parseFloat(lng), parseFloat(lat)],
-          },
-          $maxDistance: parseFloat(maxDistance) * 1000, // km to meters
-        },
-      };
-      // $near handles sort by distance automatically
-      sortOrder = {};
+      const latFloat = parseFloat(lat);
+      const lngFloat = parseFloat(lng);
+      const maxDistFloat = parseFloat(maxDistance);
+      
+      const { minLat, maxLat, minLng, maxLng } = getBoundingBox(latFloat, lngFloat, maxDistFloat);
+      
+      // MongoDB coordinates are [lng, lat]
+      query['coordinates.coordinates.0'] = { $gte: minLng, $lte: maxLng };
+      query['coordinates.coordinates.1'] = { $gte: minLat, $lte: maxLat };
+      
+      // If we are nearest, sorting happens manually later in JS
+      if (!sort || sort === 'nearest') {
+        sortOrder = {};
+      }
     }
 
-    const total = await Tool.countDocuments(query);
     let tools = await Tool.find(query)
       .populate('owner', 'name avatar trustScores isSeller phoneVerified sellerProfile totalRentals completedRentals damageReports createdAt')
-      .sort(sortOrder)
-      .skip(skip)
-      .limit(parseInt(limit));
+      .sort(sortOrder);
 
-    // If lat/lng provided but NOT using $near, compute distances manually
     let formattedTools;
-    if (lat && lng && !maxDistance) {
+    let finalTotal = tools.length;
+
+    // Apply exact Haversine distance and sort properly
+    if (lat && lng) {
       const withDistance = sortByDistance(tools, parseFloat(lat), parseFloat(lng));
-      formattedTools = withDistance.map(formatToolPlainObject);
-    } else if (lat && lng && maxDistance) {
-      // Already sorted by $near, just add distance
-      formattedTools = tools.map(t => {
-        const obj = t.toObject();
-        const [toolLng, toolLat] = obj.coordinates?.coordinates || [0, 0];
-        const { haversineDistance } = require('../services/geoService');
-        obj.distance = Math.round(haversineDistance(parseFloat(lat), parseFloat(lng), toolLat, toolLng) * 10) / 10;
-        return formatToolPlainObject(obj);
-      });
+      let exactMatches = withDistance;
+
+      if (maxDistance) {
+        // Precise Haversine cut-off (Bounding box returns a square, this cuts off corners to make a radius)
+        exactMatches = exactMatches.filter(t => t.distance <= parseFloat(maxDistance));
+      }
+
+      finalTotal = exactMatches.length;
+      
+      // Manual Pagination since sorting/filtering was done in memory
+      formattedTools = exactMatches.slice(skip, skip + parseInt(limit)).map(formatToolPlainObject);
     } else {
+      // Normal MongoDB pagination handling
+      finalTotal = await Tool.countDocuments(query);
+      tools = await Tool.find(query)
+        .populate('owner', 'name avatar trustScores isSeller phoneVerified sellerProfile totalRentals completedRentals damageReports createdAt')
+        .sort(sortOrder)
+        .skip(skip)
+        .limit(parseInt(limit));
+        
       formattedTools = tools.map(t => formatToolResponse(t));
     }
 
-    return paginated(res, 'Tools fetched successfully', formattedTools, page, limit, total);
+    return paginated(res, 'Tools fetched successfully', formattedTools, page, limit, finalTotal);
   } catch (err) {
     next(err);
   }

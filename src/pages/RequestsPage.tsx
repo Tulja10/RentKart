@@ -176,7 +176,7 @@ const RequestsPage = () => {
         {filteredRequests.length > 0 ? (
           <div className="space-y-4">
             {filteredRequests.map(request => {
-              const currentStatus = requestStates[request.id] || request.status;
+              const currentStatus = request.status;
               const statusColor = {
                 "PENDING": "bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300",
                 "ACCEPTED": "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300",
@@ -300,7 +300,13 @@ const RequestsPage = () => {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  onClick={() => handleViewBuyerProfile(owners.find(o => o.id === (request as any).buyerId) || owners[0])}
+                                  onClick={() => handleViewBuyerProfile({
+                                    name: request.buyerName,
+                                    trustScore: request.buyerScore,
+                                    completedRentals: 0,
+                                    memberSince: 'Recently',
+                                    damageReports: 0,
+                                  })}
                                 >
                                   View Profile
                                 </Button>

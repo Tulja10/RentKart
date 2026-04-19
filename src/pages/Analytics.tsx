@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -6,7 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Eye, TrendingUp, DollarSign, Lock, ArrowUp } from "lucide-react";
 import { useUser } from "@/context/UserContext";
-import { toolAnalytics, tools } from "@/lib/mockData";
+import { dashboardAPI } from "@/lib/api";
+
+interface ToolAnalyticsData {
+  toolId: string;
+  toolName: string;
+  views: number;
+  bookings: number;
+  conversionRate: number;
+  revenue: number;
+}
 
 type PeriodFilter = "7days" | "30days" | "90days" | "alltime";
 
@@ -15,6 +24,25 @@ const Analytics = () => {
   const { currentUser } = useUser();
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodFilter>("30days");
   const [sortBy, setSortBy] = useState<"views" | "bookings" | "revenue">("views");
+  const [toolAnalytics, setToolAnalytics] = useState<ToolAnalyticsData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchAnalytics = async () => {
+      if (!currentUser || currentUser.mode !== "seller") return;
+      try {
+        const res = await dashboardAPI.getSellerAnalytics();
+        if (res.data) {
+          setToolAnalytics(res.data);
+        }
+      } catch (err) {
+        console.error("Failed to load analytics", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchAnalytics();
+  }, [currentUser]);
 
   // Access control
   if (!currentUser) {
@@ -66,6 +94,7 @@ const Analytics = () => {
   // Calculate max values for chart scaling
   const maxViews = Math.max(...toolAnalytics.map(t => t.views), 1);
   const maxRevenue = Math.max(...toolAnalytics.map(t => t.revenue), 1);
+  const maxBookings = Math.max(...toolAnalytics.map(t => t.bookings), 1);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -183,10 +212,13 @@ const Analytics = () => {
           </CardHeader>
 
           <CardContent>
-            {sortedAnalytics.length > 0 ? (
+            {isLoading ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">Loading analytics...</p>
+              </div>
+            ) : sortedAnalytics.length > 0 ? (
               <div className="space-y-6">
                 {sortedAnalytics.map((analytics, index) => {
-                  const tool = tools.find(t => t.id === analytics.toolId);
                   const viewsPercent = (analytics.views / maxViews) * 100;
                   const revenuePercent = (analytics.revenue / maxRevenue) * 100;
 
@@ -195,11 +227,6 @@ const Analytics = () => {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                         <div>
                           <h3 className="font-semibold text-lg">{index + 1}. {analytics.toolName}</h3>
-                          {tool && (
-                            <p className="text-xs text-muted-foreground mt-1">
-                              ₹{tool.pricePerDay}/day • {tool.location}
-                            </p>
-                          )}
                         </div>
                         <div className="flex items-center gap-6 sm:justify-end">
                           <div className="text-right">
@@ -237,7 +264,7 @@ const Analytics = () => {
                           <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
                             <div
                               className="bg-green-500 h-full rounded-full transition-all"
-                              style={{ width: `${(analytics.bookings / Math.max(...toolAnalytics.map(t => t.bookings))) * 100}%` }}
+                              style={{ width: `${(analytics.bookings / maxBookings) * 100}%` }}
                             />
                           </div>
                         </div>

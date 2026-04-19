@@ -50,10 +50,12 @@ export function ToolCard({ tool, onRequestRental }: ToolCardProps) {
             <span className="text-lg font-extrabold text-primary">₹{tool.pricePerDay}<span className="text-xs font-normal text-muted-foreground ml-0.5">/day</span></span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3 text-primary/60" />
-            <span>{tool.distance} km away</span>
-          </div>
+          {tool.distance !== undefined && (
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <MapPin className="h-3 w-3 text-primary/60" />
+              <span>{typeof tool.distance === 'number' ? tool.distance.toFixed(1) : tool.distance} km away</span>
+            </div>
+          )}
 
           <div className="flex items-center justify-between pt-1 border-t border-border/40 mb-3">
             <div className="flex items-center gap-2">

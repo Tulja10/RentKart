@@ -7,7 +7,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Clock, AlertCircle, CheckCircle, MessageSquare, Eye, Zap, RotateCcw, Lock } from "lucide-react";
 import { useUser } from "@/context/UserContext";
+<<<<<<< Updated upstream
 import { myRentals as mockRentals, Rental, ConditionRecord } from "@/lib/mockData";
+=======
+>>>>>>> Stashed changes
 import { ExtendRentalDialog } from "@/components/ExtendRentalDialog";
 import { rentalsAPI } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
@@ -20,8 +23,8 @@ const MyRentals = () => {
   const { currentUser } = useUser();
   const [statusFilter, setStatusFilter] = useState<"all" | "REQUESTED" | "APPROVED" | "BORROWED">("all");
   const [extendDialogOpen, setExtendDialogOpen] = useState(false);
-  const [selectedRentalForExtend, setSelectedRentalForExtend] = useState<Rental | null>(null);
-  const [rentals, setRentals] = useState(mockRentals);
+  const [selectedRentalForExtend, setSelectedRentalForExtend] = useState<any | null>(null);
+  const [rentals, setRentals] = useState<any[]>([]);
   const { toast } = useToast();
   const [pickupCheckDialogOpen, setPickupCheckDialogOpen] = useState(false);
   const [selectedRentalForPickup, setSelectedRentalForPickup] = useState<Rental | null>(null);
@@ -193,28 +196,35 @@ const MyRentals = () => {
         {filteredRentals.length > 0 ? (
           <div className="space-y-4">
             {filteredRentals.map(rental => (
-              <Card key={rental.id} className="overflow-hidden border-border/60 hover:shadow-md transition-shadow">
+              <Card key={rental._id || rental.id} className="overflow-hidden border-border/60 hover:shadow-md transition-shadow">
                 <CardContent className="p-6">
                   <div className="grid md:grid-cols-3 gap-6">
                     {/* Tool Info */}
                     <div className="space-y-3">
                       <div>
-                        <h3 className="text-lg font-semibold">{rental.tool.name}</h3>
-                        <p className="text-sm text-muted-foreground mt-1">{rental.tool.location}</p>
+                        <h3 className="text-lg font-semibold">{rental.tool?.name || rental.toolName || 'Unknown Tool'}</h3>
+                        <p className="text-sm text-muted-foreground mt-1">{rental.tool?.location || ''}</p>
                       </div>
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Price/Day:</span>
-                          <span className="font-semibold">₹{rental.tool.pricePerDay}</span>
+                          <span className="font-semibold">₹{rental.tool?.pricePerDay || 0}</span>
                         </div>
                         <div className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">Total Amount:</span>
                           <span className="font-semibold">₹{rental.totalPrice}</span>
                         </div>
+<<<<<<< Updated upstream
                         {rental.amountDeposited && (
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Security Deposit:</span>
                             <span className="font-semibold">₹{rental.amountDeposited}</span>
+=======
+                        {rental.status === "BORROWED" && (rental.amountDeposited || rental.depositAmount) && (
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">Security deposit:</span>
+                            <span className="font-semibold">₹{rental.amountDeposited || rental.depositAmount}</span>
+>>>>>>> Stashed changes
                           </div>
                         )}
                       </div>
@@ -242,13 +252,13 @@ const MyRentals = () => {
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground mb-2">Owner</p>
-                        <p className="text-sm font-medium">{rental.tool.owner.name}</p>
+                        <p className="text-sm font-medium">{rental.tool?.owner?.name || rental.seller?.name || 'Unknown'}</p>
                         <div className="flex items-center gap-1 mt-1">
-                          {[...Array(Math.round(rental.tool.owner.trustScore / 20))].map((_, i) => (
+                          {[...Array(Math.round((rental.tool?.owner?.trustScore || rental.tool?.owner?.trustScores?.sellerScore || 0) / 20))].map((_, i) => (
                             <span key={i} className="text-yellow-500">★</span>
                           ))}
                           <span className="text-xs text-muted-foreground ml-1">
-                            {rental.tool.owner.trustScore} trust score
+                            {rental.tool?.owner?.trustScore || rental.tool?.owner?.trustScores?.sellerScore || 0} trust score
                           </span>
                         </div>
                       </div>

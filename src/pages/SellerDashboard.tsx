@@ -36,7 +36,7 @@ const SellerDashboard = () => {
         
         if (dashRes.data) {
           setStats(dashRes.data.stats);
-          setActiveRentals(dashRes.data.recentRentals || []);
+          setActiveRentals(dashRes.data.recentOrders || dashRes.data.recentRentals || []);
         }
         if (listingsRes.data) setMyListings(listingsRes.data);
         if (reqsRes.data) {
@@ -228,6 +228,7 @@ const SellerDashboard = () => {
                 <div key={rental._id || rental.id} className="border border-border/60 rounded-lg p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex-1">
+<<<<<<< Updated upstream
                       <h5 className="font-semibold text-sm">{rental.tool?.name || "Unknown Tool"}</h5>
                       <p className="text-xs text-muted-foreground mt-1">
                         Rented by: <span className="font-medium text-foreground">{rental.buyer?.name || "Unknown"}</span>
@@ -235,6 +236,11 @@ const SellerDashboard = () => {
                       <p className="text-xs text-muted-foreground">
                         Period: {new Date(rental.startDate).toLocaleDateString()} → {new Date(rental.endDate).toLocaleDateString()}
                       </p>
+=======
+                      <h4 className="font-semibold text-sm mb-1">{rental.toolName || rental.tool?.name || "Unknown Tool"}</h4>
+                      <p className="text-xs text-muted-foreground mb-2">Rented by: <span className="font-medium text-foreground">{rental.buyerName || rental.buyer?.name || "Unknown"}</span></p>
+                      <p className="text-xs text-muted-foreground">Rental Period: {new Date(rental.startDate).toLocaleDateString()} → {new Date(rental.endDate).toLocaleDateString()}</p>
+>>>>>>> Stashed changes
                     </div>
                     <div className="flex items-center gap-3">
                       <Badge variant="outline" className="bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300">
@@ -336,36 +342,47 @@ const SellerDashboard = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <div className="flex items-start gap-3 pb-4 border-b border-border/60 last:border-b-0">
-                  <div className="h-8 w-8 rounded-full bg-green-100 dark:bg-green-950 flex items-center justify-center flex-shrink-0">
-                    <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm">Rental Completed</p>
-                    <p className="text-xs text-muted-foreground">Cordless Drill returned by John Buyer</p>
-                    <p className="text-xs text-muted-foreground mt-1">2 hours ago</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 pb-4 border-b border-border/60 last:border-b-0">
-                  <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center flex-shrink-0">
-                    <Bell className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm">New Request</p>
-                    <p className="text-xs text-muted-foreground">Jane requested Extension Ladder</p>
-                    <p className="text-xs text-muted-foreground mt-1">1 day ago</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3">
-                  <div className="h-8 w-8 rounded-full bg-yellow-100 dark:bg-yellow-950 flex items-center justify-center flex-shrink-0">
-                    <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-medium text-sm">Payout Processed</p>
-                    <p className="text-xs text-muted-foreground">₹2,450 transferred to your account</p>
-                    <p className="text-xs text-muted-foreground mt-1">3 days ago</p>
-                  </div>
-                </div>
+                {activeRentals.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No recent activity yet.</p>
+                )}
+                {activeRentals.slice(0, 4).map((rental: any) => {
+                  const statusIcon = {
+                    COMPLETED: <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />,
+                    RETURNED: <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />,
+                    BORROWED: <ShoppingBag className="h-4 w-4 text-blue-600 dark:text-blue-400" />,
+                    APPROVED: <Bell className="h-4 w-4 text-blue-600 dark:text-blue-400" />,
+                    REQUESTED: <Bell className="h-4 w-4 text-orange-600 dark:text-orange-400" />,
+                  }[rental.status] || <Bell className="h-4 w-4 text-muted-foreground" />;
+                  const statusBg = {
+                    COMPLETED: "bg-green-100 dark:bg-green-950",
+                    RETURNED: "bg-yellow-100 dark:bg-yellow-950",
+                    BORROWED: "bg-blue-100 dark:bg-blue-950",
+                    APPROVED: "bg-blue-100 dark:bg-blue-950",
+                    REQUESTED: "bg-orange-100 dark:bg-orange-950",
+                  }[rental.status] || "bg-muted";
+                  const statusLabel = {
+                    COMPLETED: "Rental Completed",
+                    RETURNED: "Tool Returned",
+                    BORROWED: "Currently Rented",
+                    APPROVED: "Rental Approved",
+                    REQUESTED: "New Request",
+                  }[rental.status] || rental.status;
+
+                  return (
+                    <div key={rental._id || rental.id} className="flex items-start gap-3 pb-4 border-b border-border/60 last:border-b-0">
+                      <div className={`h-8 w-8 rounded-full ${statusBg} flex items-center justify-center flex-shrink-0`}>
+                        {statusIcon}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm">{statusLabel}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {rental.toolName || rental.tool?.name || "Unknown Tool"} — {rental.buyerName || rental.borrower?.name || "Unknown Buyer"}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">₹{rental.totalPrice}</p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </CardContent>
           </Card>

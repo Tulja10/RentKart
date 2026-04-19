@@ -13,6 +13,7 @@ import { useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useUser } from "@/context/UserContext";
 import type { Tool } from "@/lib/mockData";
+import { cn } from "@/lib/utils";
 
 const BrowseTools = () => {
   const [searchParams] = useSearchParams();
@@ -29,8 +30,35 @@ const BrowseTools = () => {
   const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [selectedToolForRequest, setSelectedToolForRequest] = useState<Tool | null>(null);
   const [tools, setTools] = useState<Tool[]>(mockTools);
+  const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
+  const [debouncedDistance, setDebouncedDistance] = useState(maxDistance);
 
-  // Fetch tools from API on mount
+  // Debounce distance slider to avoid API spam
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedDistance(maxDistance);
+    }, 400);
+    return () => clearTimeout(handler);
+  }, [maxDistance]);
+
+  // Fetch location on mount
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setUserLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
+        },
+        () => {
+          // Fallback to Indore coords if permission denied/unavailable
+          setUserLocation({ lat: 22.7196, lng: 75.8577 });
+        }
+      );
+    } else {
+      setUserLocation({ lat: 22.7196, lng: 75.8577 });
+    }
+  }, []);
+
+  // Fetch tools from API when filters or location change
   useEffect(() => {
     const fetchTools = async () => {
       try {
@@ -38,16 +66,24 @@ const BrowseTools = () => {
         if (selectedCategory) params.category = selectedCategory;
         if (sortBy === "cheapest") params.sort = "cheapest";
         if (availableOnly) params.available = "true";
+        if (userLocation) {
+          params.lat = userLocation.lat.toString();
+          params.lng = userLocation.lng.toString();
+          params.maxDistance = debouncedDistance.toString();
+        }
+        
         const res = await toolsAPI.browse(params);
-        if (res.data && res.data.length > 0) {
+        if (res.data) {
           setTools(res.data);
         }
       } catch {
         // Fallback to mock data silently
       }
     };
-    fetchTools();
-  }, [selectedCategory, sortBy, availableOnly]);
+    if (userLocation) {
+      fetchTools();
+    }
+  }, [selectedCategory, sortBy, availableOnly, userLocation, debouncedDistance]);
 
   // Helper function to get connection level with a seller
   const getConnectionLevel = (sellerId: string) => {
@@ -186,12 +222,38 @@ const BrowseTools = () => {
             <p className="text-sm text-muted-foreground mt-1">{filtered.length} tools available</p>
           </div>
           <div className="flex items-center gap-2">
+<<<<<<< Updated upstream
             <div className="hidden sm:flex items-center bg-secondary/80 rounded-xl p-1 border border-border/60">
               {currentUser && (
                 <Button variant={sortBy === "connections" ? "default" : "ghost"} size="sm" onClick={() => setSortBy("connections")} className={`rounded-lg text-xs ${sortBy === "connections" ? "bg-card shadow-soft text-foreground" : ""}`}>Your Network</Button>
               )}
               <Button variant={sortBy === "nearest" ? "default" : "ghost"} size="sm" onClick={() => setSortBy("nearest")} className={`rounded-lg text-xs ${sortBy === "nearest" ? "bg-card shadow-soft text-foreground" : ""}`}>Nearest</Button>
               <Button variant={sortBy === "cheapest" ? "default" : "ghost"} size="sm" onClick={() => setSortBy("cheapest")} className={`rounded-lg text-xs ${sortBy === "cheapest" ? "bg-card shadow-soft text-foreground" : ""}`}>Cheapest</Button>
+=======
+            <div className="hidden sm:flex items-center bg-muted/50 rounded-xl p-1 border border-border/60">
+              <button
+                onClick={() => setSortBy("nearest")}
+                className={cn(
+                  "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200",
+                  sortBy === "nearest"
+                    ? "bg-white text-primary shadow-soft"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
+                )}
+              >
+                Nearest
+              </button>
+              <button
+                onClick={() => setSortBy("cheapest")}
+                className={cn(
+                  "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200",
+                  sortBy === "cheapest"
+                    ? "bg-white text-primary shadow-soft"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
+                )}
+              >
+                Cheapest
+              </button>
+>>>>>>> Stashed changes
             </div>
             <Button variant="outline" size="sm" className="md:hidden rounded-xl border-border/60" onClick={() => setShowFilters(!showFilters)}>
               {showFilters ? <X className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}

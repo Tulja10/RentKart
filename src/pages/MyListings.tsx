@@ -92,8 +92,8 @@ const MyListings = () => {
 
   // Calculate stats
   const activeCount = listings.filter(l => !l.isPaused).length;
-  const totalViews = listings.reduce((sum, l) => sum + (l.stats?.views || 0), 0);
-  const totalBookings = listings.reduce((sum, l) => sum + (l.stats?.rentals || 0), 0);
+  const totalViews = listings.reduce((sum, l) => sum + (l.views || l.stats?.views || 0), 0);
+  const totalBookings = listings.reduce((sum, l) => sum + (l.bookings || l.stats?.rentals || 0), 0);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -224,11 +224,11 @@ const MyListings = () => {
                         <span className="flex items-center gap-1">
                           <Eye className="h-3 w-3" /> Views
                         </span>
-                        <span>{tool.stats?.views || 0}</span>
+                        <span>{tool.views || tool.stats?.views || 0}</span>
                       </div>
                       <div className="flex justify-between items-center text-xs text-muted-foreground">
                         <span>Bookings</span>
-                        <span>{tool.stats?.rentals || 0}</span>
+                        <span>{tool.bookings || tool.stats?.rentals || 0}</span>
                       </div>
                     </div>
 

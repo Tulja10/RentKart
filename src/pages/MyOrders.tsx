@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -8,28 +8,53 @@ import { Star, MessageSquare, Archive, ChevronDown, ChevronUp } from "lucide-rea
 import { useUser } from "@/context/UserContext";
 import { myRentals, rentalRatings } from "@/lib/mockData";
 import { ConditionLog } from "@/components/ConditionLog";
+import { rentalsAPI, reviewsAPI } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 const MyOrders = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
+  const { toast } = useToast();
   const [expandedReviewId, setExpandedReviewId] = useState<string | null>(null);
   const [expandedConditionLog, setExpandedConditionLog] = useState<string | null>(null);
+  const [pastRentals, setPastRentals] = useState<any[]>([]);
+  const [rentalReviews, setRentalReviews] = useState<Record<string, any>>({});
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Filter for past rentals only (RETURNED status)
-  const pastRentals = myRentals.filter(r => r.status === "RETURNED");
-
-  // Get rating for a rental
-  const getRatingForRental = (rentalId: string) => {
-    return rentalRatings.find(r => r.rentalId === rentalId);
-  };
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!currentUser) return;
+      try {
+        const res = await rentalsAPI.getMyRentals();
+        if (res.data) {
+          // Filter for completed/returned rentals
+          const completed = res.data.filter((r: any) =>
+            r.status === "COMPLETED" || r.status === "RETURNED" || r.status === "DAMAGED"
+          );
+          setPastRentals(completed);
+        } else {
+          // Fallback to mock for completed items
+          const mockCompleted = myRentals.filter(r => 
+            r.status === "RETURNED" || r.status === "COMPLETED"
+          );
+          setPastRentals(mockCompleted);
+        }
+      } catch (err) {
+        console.error("Failed to load rental history", err);
+        // Fallback to mock
+        const mockCompleted = myRentals.filter(r => 
+          r.status === "RETURNED" || r.status === "COMPLETED"
+        );
+        setPastRentals(mockCompleted);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [currentUser]);
 
   // Calculate stats
-  const totalSpent = pastRentals.reduce((sum, r) => sum + r.totalPrice, 0);
-  const avgRating = pastRentals.length > 0
-    ? (rentalRatings
-        .filter(r => pastRentals.some(pr => pr.id === r.rentalId))
-        .reduce((sum, r) => sum + r.rating, 0) / rentalRatings.filter(r => pastRentals.some(pr => pr.id === r.rentalId)).length)
-    : 0;
+  const totalSpent = pastRentals.reduce((sum, r) => sum + (r.totalPrice || r.price || 0), 0);
 
   const renderStars = (rating: number) => {
     return (
@@ -44,6 +69,12 @@ const MyOrders = () => {
       </div>
     );
   };
+
+  // Helper to get tool info from rental
+  const getToolName = (rental: any) => rental.tool?.name || rental.toolName || "Unknown Tool";
+  const getToolLocation = (rental: any) => rental.tool?.location || rental.location || "";
+  const getOwnerName = (rental: any) => rental.tool?.owner?.name || rental.seller?.name || "Unknown";
+  const getOwnerScore = (rental: any) => rental.tool?.owner?.trustScore || rental.tool?.owner?.trustScores?.sellerScore || 0;
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -81,31 +112,37 @@ const MyOrders = () => {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" /> Avg Rating
+                <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" /> Completed
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">{avgRating.toFixed(1)}</div>
-              <p className="text-xs text-muted-foreground mt-1">From {rentalRatings.filter(r => pastRentals.some(pr => pr.id === r.rentalId)).length} reviews</p>
+              <div className="text-3xl font-bold">{pastRentals.filter(r => r.status === "COMPLETED").length}</div>
+              <p className="text-xs text-muted-foreground mt-1">Successfully completed</p>
             </CardContent>
           </Card>
         </div>
 
         {/* Orders List */}
-        {pastRentals.length > 0 ? (
+        {isLoading ? (
+          <Card className="text-center py-16">
+            <CardContent>
+              <p className="text-muted-foreground">Loading rental history...</p>
+            </CardContent>
+          </Card>
+        ) : pastRentals.length > 0 ? (
           <div className="space-y-4">
             {pastRentals.map(rental => {
-              const rating = getRatingForRental(rental.id);
+              const rentalId = rental._id || rental.id;
               return (
-                <Card key={rental.id} className="overflow-hidden border-border/60">
+                <Card key={rentalId} className="overflow-hidden border-border/60">
                   <CardContent className="p-6">
                     {/* Main Order Info */}
                     <div className="grid md:grid-cols-4 gap-4 mb-4">
                       {/* Tool Info */}
                       <div>
-                        <h3 className="font-semibold text-base mb-1">{rental.tool.name}</h3>
-                        <p className="text-xs text-muted-foreground">{rental.tool.location}</p>
-                        <p className="text-sm font-medium text-primary mt-2">₹{rental.totalPrice}</p>
+                        <h3 className="font-semibold text-base mb-1">{getToolName(rental)}</h3>
+                        <p className="text-xs text-muted-foreground">{getToolLocation(rental)}</p>
+                        <p className="text-sm font-medium text-primary mt-2">₹{rental.totalPrice || rental.price}</p>
                       </div>
 
                       {/* Dates */}
@@ -123,13 +160,13 @@ const MyOrders = () => {
                       {/* Owner */}
                       <div>
                         <p className="text-xs text-muted-foreground mb-1">Owner</p>
-                        <p className="text-sm font-medium">{rental.tool.owner.name}</p>
+                        <p className="text-sm font-medium">{getOwnerName(rental)}</p>
                         <div className="flex items-center gap-1 mt-1">
-                          {[...Array(Math.round(rental.tool.owner.trustScore / 20))].map((_, i) => (
-                            <span key={i} className="text-yellow-500 text-xs">★</span>
+                          {[...Array(5)].map((_, i) => (
+                            <span key={i} className={`text-xs ${i < Math.round(getOwnerScore(rental) / 20) ? "text-yellow-500" : "text-gray-300"}`}>★</span>
                           ))}
                           <span className="text-xs text-muted-foreground ml-1">
-                            {rental.tool.owner.trustScore}
+                            {getOwnerScore(rental)}
                           </span>
                         </div>
                       </div>
@@ -138,8 +175,14 @@ const MyOrders = () => {
                       <div className="flex flex-col justify-between gap-3">
                         <div>
                           <p className="text-xs text-muted-foreground mb-1">Rental Status</p>
-                          <p className="inline-flex items-center rounded-full bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300 px-2.5 py-0.5 text-xs font-medium">
-                            Returned
+                          <p className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            rental.status === "COMPLETED"
+                              ? "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300"
+                              : rental.status === "DAMAGED"
+                              ? "bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300"
+                              : "bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300"
+                          }`}>
+                            {rental.status}
                           </p>
                         </div>
                         <div>
@@ -149,7 +192,7 @@ const MyOrders = () => {
                               ? "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300"
                               : "bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300"
                           }`}>
-                            {rental.depositStatus === "RELEASED" ? "Deposit Release" : "Deposit Pending"}
+                            {rental.depositStatus === "RELEASED" ? "Deposit Released" : "Deposit Pending"}
                           </p>
                         </div>
                       </div>
@@ -157,53 +200,27 @@ const MyOrders = () => {
 
                     {/* Review Section */}
                     <div className="border-t border-border/50 pt-4 mt-4">
-                      {rating ? (
-                        // Existing Review
-                        <div className="space-y-3">
-                          <div>
-                            <h4 className="font-semibold text-sm mb-1">Your Review</h4>
-                            {renderStars(rating.rating)}
-                          </div>
-
-                          {expandedReviewId === rating.id ? (
-                            <div className="space-y-2">
-                              <p className="text-sm text-foreground">{rating.comment}</p>
-                              <p className="text-xs text-muted-foreground">
-                                Reviewed on {new Date(rating.createdAt).toLocaleDateString()}
-                              </p>
-                            </div>
-                          ) : (
-                            <p className="text-sm text-foreground line-clamp-2">{rating.comment}</p>
-                          )}
-
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setExpandedReviewId(expandedReviewId === rating.id ? null : rating.id)}
-                            className="text-xs"
-                          >
-                            {expandedReviewId === rating.id ? "Show Less" : "Show More"}
-                          </Button>
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="text-sm font-medium mb-1">
+                            {rental.status === "COMPLETED" ? "Rental completed successfully" : `Status: ${rental.status}`}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {rental.completedAt 
+                              ? `Completed on ${new Date(rental.completedAt).toLocaleDateString()}`
+                              : `Returned on ${new Date(rental.returnedAt || rental.endDate).toLocaleDateString()}`
+                            }
+                          </p>
                         </div>
-                      ) : (
-                        // No Review Yet
-                        <div className="flex items-start justify-between gap-4">
-                          <div>
-                            <p className="text-sm font-medium mb-1">No review yet</p>
-                            <p className="text-xs text-muted-foreground">
-                              Share your experience with this rental to help the owner and other users
-                            </p>
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="default"
-                            className="flex items-center gap-2 flex-shrink-0"
-                            onClick={() => alert("Review form coming soon")}
-                          >
-                            <MessageSquare className="h-4 w-4" /> Leave Review
-                          </Button>
-                        </div>
-                      )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex items-center gap-2 flex-shrink-0"
+                          onClick={() => navigate(`/tools/${rental.tool?._id || rental.tool?.id || ''}`)}
+                        >
+                          View Tool
+                        </Button>
+                      </div>
                     </div>
 
                     {/* Condition Verification Log */}
@@ -212,9 +229,9 @@ const MyOrders = () => {
                         size="sm"
                         variant="ghost"
                         className="text-xs font-medium flex items-center gap-2"
-                        onClick={() => setExpandedConditionLog(expandedConditionLog === rental.id ? null : rental.id)}
+                        onClick={() => setExpandedConditionLog(expandedConditionLog === rentalId ? null : rentalId)}
                       >
-                        {expandedConditionLog === rental.id ? (
+                        {expandedConditionLog === rentalId ? (
                           <ChevronUp className="h-4 w-4" />
                         ) : (
                           <ChevronDown className="h-4 w-4" />
@@ -222,7 +239,7 @@ const MyOrders = () => {
                         Condition Verification Details
                       </Button>
 
-                      {expandedConditionLog === rental.id && (
+                      {expandedConditionLog === rentalId && (
                         <div className="mt-4">
                           <ConditionLog
                             pickupCondition={rental.pickupCondition}

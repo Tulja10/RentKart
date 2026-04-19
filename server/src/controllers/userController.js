@@ -120,7 +120,11 @@ const switchMode = async (req, res, next) => {
     }
 
     if (mode === 'seller' && !req.user.isSeller) {
-      return error(res, 'You are not registered as a seller. Please complete seller registration first.', 403);
+      await User.findByIdAndUpdate(req.user._id, {
+        isSeller: true,
+        'sellerProfile.isRegistered': true,
+        'sellerProfile.verificationStatus': 'pending'
+      });
     }
 
     // Mode is client-side state, but we acknowledge the switch

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -7,13 +7,52 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DollarSign, TrendingUp, Clock, CheckCircle, AlertCircle, Lock, ChevronDown } from "lucide-react";
 import { useUser } from "@/context/UserContext";
-import { transactions, tools } from "@/lib/mockData";
+import { dashboardAPI } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+
+interface Transaction {
+  id: string;
+  sellerId: string;
+  toolId: string;
+  toolName: string;
+  buyerId: string;
+  buyerName: string;
+  rentalStartDate: string;
+  rentalEndDate: string;
+  rentalAmount: number;
+  depositAmount: number;
+  depositRefunded: boolean;
+  status: "PAID" | "PENDING" | "FAILED";
+  createdAt: string;
+  paidAt?: string;
+}
 
 const Earnings = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
-  const [selectedPeriod, setSelectedPeriod] = useState<"month" | "allTime">("month");
+  const { toast } = useToast();
   const [selectedStatus, setSelectedStatus] = useState<"all" | "paid" | "pending" | "failed">("all");
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [totalEarnings, setTotalEarnings] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchEarnings = async () => {
+      if (!currentUser || currentUser.mode !== "seller") return;
+      try {
+        const res = await dashboardAPI.getSellerEarnings();
+        if (res.data) {
+          setTotalEarnings(res.data.totalEarnings || 0);
+          setTransactions(res.data.transactions || []);
+        }
+      } catch (err: any) {
+        console.error("Failed to load earnings", err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchEarnings();
+  }, [currentUser]);
 
   // Access control
   if (!currentUser) {
@@ -42,18 +81,15 @@ const Earnings = () => {
     );
   }
 
-  // Filter transactions for current seller
-  const sellerTransactions = transactions.filter(t => t.sellerId === currentUser.id);
-
   // Calculate summary stats
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   
-  const monthTransactions = sellerTransactions.filter(t => t.createdAt.startsWith(currentMonth));
-  const paidTransactions = sellerTransactions.filter(t => t.status === "PAID");
-  const pendingTransactions = sellerTransactions.filter(t => t.status === "PENDING");
+  const monthTransactions = transactions.filter(t => t.createdAt?.startsWith(currentMonth));
+  const paidTransactions = transactions.filter(t => t.status === "PAID");
+  const pendingTransactions = transactions.filter(t => t.status === "PENDING");
 
-  const totalEarnings = paidTransactions.reduce((sum, t) => sum + t.rentalAmount, 0);
+  const paidTotal = paidTransactions.reduce((sum, t) => sum + t.rentalAmount, 0);
   const monthlyEarnings = monthTransactions
     .filter(t => t.status === "PAID")
     .reduce((sum, t) => sum + t.rentalAmount, 0);
@@ -61,16 +97,18 @@ const Earnings = () => {
 
   // Filter transactions by status
   const filteredTransactions = selectedStatus === "all"
-    ? sellerTransactions
-    : sellerTransactions.filter(t => t.status.toLowerCase() === selectedStatus.toLowerCase());
+    ? transactions
+    : transactions.filter(t => t.status.toLowerCase() === selectedStatus.toLowerCase());
 
   // Group by date for mini chart
   const earningsByDate: { [key: string]: number } = {};
-  sellerTransactions
+  transactions
     .filter(t => t.status === "PAID")
     .forEach(t => {
-      const dateKey = t.paidAt?.substring(0, 10) || t.createdAt.substring(0, 10);
-      earningsByDate[dateKey] = (earningsByDate[dateKey] || 0) + t.rentalAmount;
+      const dateKey = t.paidAt?.substring(0, 10) || t.createdAt?.substring(0, 10) || "";
+      if (dateKey) {
+        earningsByDate[dateKey] = (earningsByDate[dateKey] || 0) + t.rentalAmount;
+      }
     });
 
   const sortedDates = Object.keys(earningsByDate).sort().slice(-7);
@@ -96,7 +134,7 @@ const Earnings = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">₹{totalEarnings.toLocaleString()}</div>
+              <div className="text-3xl font-bold">₹{(totalEarnings || paidTotal).toLocaleString()}</div>
               <p className="text-xs text-muted-foreground mt-1">{paidTransactions.length} completed rentals</p>
             </CardContent>
           </Card>
@@ -186,7 +224,11 @@ const Earnings = () => {
           </CardHeader>
 
           <CardContent>
-            {filteredTransactions.length > 0 ? (
+            {isLoading ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">Loading earnings data...</p>
+              </div>
+            ) : filteredTransactions.length > 0 ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="border-b">
@@ -201,7 +243,6 @@ const Earnings = () => {
                   </thead>
                   <tbody>
                     {filteredTransactions.map(transaction => {
-                      const tool = tools.find(t => t.id === transaction.toolId);
                       const statusColor = {
                         "PAID": "bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300",
                         "PENDING": "bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-300",
@@ -213,9 +254,9 @@ const Earnings = () => {
                           <td className="py-3 px-3 text-muted-foreground">
                             {new Date(transaction.createdAt).toLocaleDateString()}
                           </td>
-                          <td className="py-3 px-3 font-medium">{tool?.name || "Unknown Tool"}</td>
+                          <td className="py-3 px-3 font-medium">{transaction.toolName || "Unknown Tool"}</td>
                           <td className="py-3 px-3 text-sm text-muted-foreground">
-                            {transaction.rentalStartDate} to {transaction.rentalEndDate}
+                            {new Date(transaction.rentalStartDate).toLocaleDateString()} to {new Date(transaction.rentalEndDate).toLocaleDateString()}
                           </td>
                           <td className="py-3 px-3 text-right font-semibold">₹{transaction.rentalAmount.toLocaleString()}</td>
                           <td className="py-3 px-3 text-right text-sm">

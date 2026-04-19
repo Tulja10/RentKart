@@ -148,11 +148,16 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const switchMode = (newMode: "buyer" | "seller") => {
     if (currentUser) {
-      if (newMode === "seller" && !currentUser.isSeller) {
-        console.warn("User is not registered as a seller");
-        return;
-      }
       const updatedUser = { ...currentUser, mode: newMode };
+      
+      if (newMode === "seller" && !updatedUser.isSeller) {
+        updatedUser.isSeller = true;
+        updatedUser.sellerProfile = {
+          ...updatedUser.sellerProfile,
+          isRegistered: true,
+        };
+      }
+      
       setCurrentUser(updatedUser);
       localStorage.setItem("userMode", newMode);
       // Notify backend (fire-and-forget)

@@ -34,16 +34,15 @@ const MyAccount = () => {
                 variant={currentUser?.mode === "seller" ? "default" : "outline"}
                 size="sm"
                 className="flex-1"
-                disabled={!currentUser?.isSeller}
               >
                 🏪 Seller
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
               {currentUser?.mode === "seller" ? (
-                <>You can list and rent items. Visit your listings to get started!</>
+                <>You are in Seller mode. Navigate to your listings or list a new item.</>
               ) : (
-                <>Switch to Seller to list and rent items {!currentUser?.isSeller && "(requires seller registration)"}</>
+                <>Switch to Seller to list and rent items.</>
               )}
             </p>
           </div>

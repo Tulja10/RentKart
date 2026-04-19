@@ -21,6 +21,7 @@ export interface Tool {
   available: boolean;
   location: string;
   usageGuide?: string;
+  unavailableDates?: string[];
   productReviews?: ProductReview[];
 }
 

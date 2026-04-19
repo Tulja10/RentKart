@@ -38,6 +38,9 @@ const ListTool = () => {
     deposit: "",
     location: currentUser?.location || "",
     usageGuide: "",
+    condition: "Good",
+    minDays: "1",
+    maxDays: "",
   });
 
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -235,7 +238,10 @@ const ListTool = () => {
           unavailableDates: unavailableDates,
           minDays: Number(formData.minDays),
           maxDays: Number(formData.maxDays) || undefined,
-        }
+        },
+        // Mock coordinates strictly for demo purposes (near Indore)
+        latitude: 22.7196 + (Math.random() - 0.5) * 0.15,
+        longitude: 75.8577 + (Math.random() - 0.5) * 0.15
       };
 
       await toolsAPI.create(payload);
@@ -488,7 +494,7 @@ const ListTool = () => {
                   </button>
                 </div>
               ))}
-              
+
               {images.length < 5 && (
                 <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/20 bg-muted/50 transition-colors hover:border-primary/30 hover:bg-primary/5">
                   <ImagePlus className="h-6 w-6 text-muted-foreground" />
@@ -563,19 +569,26 @@ const ListTool = () => {
                       return <div key={`empty-${index}`} className="aspect-square" />;
                     }
 
-                    const dateString = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    const dateObj = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day);
+                    const dateString = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+
+                    const today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    const isPast = dateObj < today;
                     const isUnavailable = unavailableDates.includes(dateString);
 
                     return (
                       <button
                         key={day}
                         type="button"
-                        onClick={() => toggleUnavailableDate(dateString)}
-                        className={`aspect-square rounded text-xs font-medium transition-colors ${
-                          isUnavailable
-                            ? "bg-red-500 text-white hover:bg-red-600"
-                            : "bg-muted text-foreground hover:bg-primary/20"
-                        }`}
+                        onClick={() => !isPast && toggleUnavailableDate(dateString)}
+                        disabled={isPast}
+                        className={`aspect-square rounded text-xs font-medium transition-colors ${isPast
+                            ? "opacity-30 cursor-not-allowed bg-muted text-muted-foreground"
+                            : isUnavailable
+                              ? "bg-red-500 text-white hover:bg-red-600"
+                              : "bg-muted text-foreground hover:bg-primary/20"
+                          }`}
                       >
                         {day}
                       </button>
