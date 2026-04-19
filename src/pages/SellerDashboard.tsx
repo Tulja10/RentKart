@@ -16,6 +16,7 @@ import type { ConditionRecord, DepositDeduction, Rental } from "@/lib/mockData";
 const SellerDashboard = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
+  const { toast } = useToast();
   const [returnCheckDialogOpen, setReturnCheckDialogOpen] = useState(false);
   const [selectedRentalForReturn, setSelectedRentalForReturn] = useState<any>(null);
 
@@ -157,149 +158,93 @@ const SellerDashboard = () => {
                 </div>
               </div>
             </div>
-<<<<<<< HEAD
+
             <div className="space-y-3">
               {activeRentals.length === 0 && (
-                <p className="text-sm text-muted-foreground">No active rentals right now.</p>
+                <div className="text-center py-8">
+                  <ShoppingBag className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-50" />
+                  <p className="text-sm text-muted-foreground">No active rentals or pending verifications</p>
+                </div>
               )}
-              {activeRentals.map(rental => (
-                <div key={rental._id || rental.id} className="border border-border/60 rounded-lg p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-sm mb-1">{rental.tool?.name || "Unknown Tool"}</h4>
-                      <p className="text-xs text-muted-foreground mb-2">Rented by: <span className="font-medium text-foreground">{rental.buyer?.name || "Unknown"}</span></p>
-                      <p className="text-xs text-muted-foreground">Rental Period: {new Date(rental.startDate).toLocaleDateString()} → {new Date(rental.endDate).toLocaleDateString()}</p>
-                    </div>
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                      <div className="px-3 py-1 rounded-full bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300 text-xs font-medium whitespace-nowrap">
-                        {rental.status}
-                      </div>
-
-                      {rental.status === "RETURNED" && (
-                        <div className="flex gap-2">
-                          <Button 
-                            className="bg-green-600 hover:bg-green-700 text-white text-xs px-2 h-7" 
-                            size="sm"
-                            onClick={async () => {
-                              try {
-                                await rentalsAPI.complete(rental._id || rental.id);
-                                toast({ title: "Success", description: "Rental marked as completed." });
-                                window.location.reload();
-                              } catch(err: any) {
-                                toast({ title: "Error", description: err.message, variant: "destructive" });
-                              }
-                            }}
-                          >
-                            Confirm OK
-                          </Button>
-                          <Button 
-                            variant="destructive" 
-                            size="sm" 
-                            className="text-xs px-2 h-7"
-                            onClick={async () => {
-                              const dmgNotes = prompt("Enter damage description:");
-                              if (!dmgNotes) return;
-                              const dmgCostStr = prompt("Enter estimated damage cost (₹):");
-                              const dmgCost = Number(dmgCostStr);
-                              if (isNaN(dmgCost) || dmgCost <= 0) return;
-                              
-                              try {
-                                await rentalsAPI.reportDamage(rental._id || rental.id, { damageNotes: dmgNotes, damageCost: dmgCost });
-                                toast({ title: "Success", description: "Damage reported." });
-                                window.location.reload();
-                              } catch(err: any) {
-                                toast({ title: "Error", description: err.message, variant: "destructive" });
-                              }
-                            }}
-                          >
-                            Report Damage
-                          </Button>
+              
+              {/* Pending Return Verifications - High Priority */}
+              {pendingReturnVerifications.length > 0 && (
+                <div id="pending-returns" className="mb-4 p-4 rounded-lg border-2 border-destructive/50 bg-destructive/5">
+                  <h4 className="font-semibold text-sm mb-3 flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 text-destructive" />
+                    Return Verifications Required
+                  </h4>
+                  <div className="space-y-3">
+                    {pendingReturnVerifications.map(rental => (
+                      <div key={rental._id || rental.id} className="border border-destructive/30 rounded-lg p-3 bg-white dark:bg-slate-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div className="flex-1">
+                          <h5 className="font-semibold text-sm">{rental.tool?.name || "Unknown Tool"}</h5>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Buyer: <span className="font-medium text-foreground">{rental.buyer?.name || "Unknown"}</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Period: {new Date(rental.startDate).toLocaleDateString()} → {new Date(rental.endDate).toLocaleDateString()}
+                          </p>
                         </div>
-                      )}
-=======
-
-            {activeRentals.length === 0 ? (
-              <div className="text-center py-8">
-                <ShoppingBag className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-50" />
-                <p className="text-sm text-muted-foreground">No active rentals or pending verifications</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {/* Pending Return Verifications - High Priority */}
-                {pendingReturnVerifications.length > 0 && (
-                  <div id="pending-returns" className="mb-4 p-4 rounded-lg border-2 border-destructive/50 bg-destructive/5">
-                    <h4 className="font-semibold text-sm mb-3 flex items-center gap-2">
-                      <AlertCircle className="h-4 w-4 text-destructive" />
-                      Return Verifications Required
-                    </h4>
-                    <div className="space-y-3">
-                      {pendingReturnVerifications.map(rental => (
-                        <div key={rental.id} className="border border-destructive/30 rounded-lg p-3 bg-white dark:bg-slate-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                          <div className="flex-1">
-                            <h5 className="font-semibold text-sm">{rental.tool.name}</h5>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              Buyer: <span className="font-medium text-foreground">{rental.borrower?.name || "Unknown"}</span>
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              Period: {rental.startDate} → {rental.endDate}
-                            </p>
-                            {rental.amountDeposited && (
-                              <p className="text-xs font-semibold text-destructive mt-1">
-                                Security Deposit: ₹{rental.amountDeposited}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-col gap-2">
-                            <Badge variant="destructive">Pending Verification</Badge>
+                        <div className="flex flex-col gap-2">
+                          <Badge variant="destructive">Pending Verification</Badge>
+                          <div className="flex gap-2">
                             <Button
                               size="sm"
-                              className="whitespace-nowrap"
+                              className="whitespace-nowrap h-8"
                               onClick={() => {
                                 setSelectedRentalForReturn(rental);
                                 setReturnCheckDialogOpen(true);
                               }}
                             >
                               <Eye className="h-4 w-4 mr-1" />
-                              Verify Return
+                              Verify
+                            </Button>
+                            <Button 
+                              className="bg-green-600 hover:bg-green-700 text-white text-xs px-2 h-8" 
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  await rentalsAPI.complete(rental._id || rental.id);
+                                  toast({ title: "Success", description: "Rental marked as completed." });
+                                  window.location.reload();
+                                } catch(err: any) {
+                                  toast({ title: "Error", description: err.message, variant: "destructive" });
+                                }
+                              }}
+                            >
+                              Quick OK
                             </Button>
                           </div>
                         </div>
-                      ))}
->>>>>>> 10ee0524557df023ccc06ba51704e25bdb4e076a
-                    </div>
+                      </div>
+                    ))}
                   </div>
-                )}
+                </div>
+              )}
 
-                {/* Currently Borrowed Rentals */}
-                {activeRentals.filter(r => r.status === "BORROWED").length > 0 && (
-                  <div>
-                    <h4 className="font-semibold text-sm mb-3">Currently Rented Out</h4>
-                    <div className="space-y-3">
-                      {activeRentals.filter(r => r.status === "BORROWED").map(rental => (
-                        <div key={rental.id} className="border border-border/60 rounded-lg p-4 hover:bg-muted/50 transition-colors">
-                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                            <div className="flex-1">
-                              <h5 className="font-semibold text-sm">{rental.tool.name}</h5>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                Rented by: <span className="font-medium text-foreground">{rental.borrower?.name || "Unknown"}</span>
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                Period: {rental.startDate} → {rental.endDate}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-3">
-                              <Badge variant="outline" className="bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300">
-                                Active Rental
-                              </Badge>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
+              {/* Currently Borrowed Rentals */}
+              {activeRentals.filter(r => r.status === "BORROWED").map(rental => (
+                <div key={rental._id || rental.id} className="border border-border/60 rounded-lg p-4 hover:bg-muted/50 transition-colors">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex-1">
+                      <h5 className="font-semibold text-sm">{rental.tool?.name || "Unknown Tool"}</h5>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Rented by: <span className="font-medium text-foreground">{rental.buyer?.name || "Unknown"}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Period: {new Date(rental.startDate).toLocaleDateString()} → {new Date(rental.endDate).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Badge variant="outline" className="bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300">
+                        Active Rental
+                      </Badge>
                     </div>
                   </div>
-                )}
-              </div>
-            )}
+                </div>
+              ))}
+            </div>
           </CardContent>
         </Card>
 
