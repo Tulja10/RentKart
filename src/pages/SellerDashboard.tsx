@@ -4,15 +4,20 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { useUser } from "@/context/UserContext";
-import { ShoppingBag, Bell, Star, AlertCircle, CheckCircle, ArrowRight } from "lucide-react";
+import { ShoppingBag, Bell, Star, AlertCircle, CheckCircle, ArrowRight, Eye, Package } from "lucide-react";
 import { dashboardAPI, toolsAPI, requestsAPI, rentalsAPI } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { ReturnConditionCheck } from "@/components/ReturnConditionCheck";
+import { myRentals } from "@/lib/mockData";
+import type { ConditionRecord, DepositDeduction, Rental } from "@/lib/mockData";
 
 const SellerDashboard = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
-  const { toast } = useToast();
+  const [returnCheckDialogOpen, setReturnCheckDialogOpen] = useState(false);
+  const [selectedRentalForReturn, setSelectedRentalForReturn] = useState<any>(null);
 
   const [stats, setStats] = useState<any>(null);
   const [activeRentals, setActiveRentals] = useState<any[]>([]);
@@ -45,9 +50,37 @@ const SellerDashboard = () => {
     }
   }, [currentUser]);
 
+  const handleReturnConditionSubmit = (conditionRecord: ConditionRecord, deduction: DepositDeduction) => {
+    if (selectedRentalForReturn) {
+      // In a real app, we would call the API here
+      // For now, we simulate the UI change
+      toast({ title: "Success", description: "Return verified!" });
+      setReturnCheckDialogOpen(false);
+      setSelectedRentalForReturn(null);
+      window.location.reload();
+    }
+  };
+
+  // Items awaiting return verification (most urgent)
+  const pendingReturnVerifications = activeRentals.filter(r =>
+    r.status === "RETURNED"
+  );
+
   // Action items for seller
   const actionItems = [];
   
+  if (pendingReturnVerifications.length > 0) {
+    actionItems.push({
+      id: "action-return",
+      type: "pending-return" as const,
+      title: `${pendingReturnVerifications.length} Item${pendingReturnVerifications.length > 1 ? 's' : ''} Awaiting Return Verification`,
+      description: "You need to verify items that buyers have returned",
+      icon: Package,
+      priority: "high" as const,
+      cta: { label: "Verify Returns", href: "#pending-returns" },
+    });
+  }
+
   if (pendingRequests.length > 0) {
     actionItems.push({
       id: "action-1",
@@ -94,20 +127,37 @@ const SellerDashboard = () => {
           <p className="text-muted-foreground">Manage your listings, requests, and earnings</p>
         </div>
 
-        {/* Active Rentals Section */}
+        {/* Active & Pending Return Verification Section */}
         <Card className="mb-8 border-primary/20 bg-gradient-to-br from-primary/5 to-blue/5">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ShoppingBag className="h-5 w-5 text-primary" />
-              Active Rentals
+              Active Rentals & Returns
             </CardTitle>
-            <CardDescription>Tools currently rented out to buyers</CardDescription>
+            <CardDescription>Tools rented out to buyers and items awaiting verification</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="mb-6">
-              <div className="text-4xl font-bold text-primary">{activeRentals.length}</div>
-              <p className="text-sm text-muted-foreground mt-1">Tools currently rented</p>
+            <div className="mb-6 grid grid-cols-3 gap-4">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Currently Rented</p>
+                <div className="text-3xl font-bold text-primary">
+                  {activeRentals.filter(r => r.status === "BORROWED").length}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Awaiting Verification</p>
+                <div className="text-3xl font-bold text-destructive">
+                  {pendingReturnVerifications.length}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Total Active</p>
+                <div className="text-3xl font-bold">
+                  {activeRentals.length}
+                </div>
+              </div>
             </div>
+<<<<<<< HEAD
             <div className="space-y-3">
               {activeRentals.length === 0 && (
                 <p className="text-sm text-muted-foreground">No active rentals right now.</p>
@@ -166,11 +216,90 @@ const SellerDashboard = () => {
                           </Button>
                         </div>
                       )}
+=======
+
+            {activeRentals.length === 0 ? (
+              <div className="text-center py-8">
+                <ShoppingBag className="h-12 w-12 text-muted-foreground mx-auto mb-3 opacity-50" />
+                <p className="text-sm text-muted-foreground">No active rentals or pending verifications</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Pending Return Verifications - High Priority */}
+                {pendingReturnVerifications.length > 0 && (
+                  <div id="pending-returns" className="mb-4 p-4 rounded-lg border-2 border-destructive/50 bg-destructive/5">
+                    <h4 className="font-semibold text-sm mb-3 flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-destructive" />
+                      Return Verifications Required
+                    </h4>
+                    <div className="space-y-3">
+                      {pendingReturnVerifications.map(rental => (
+                        <div key={rental.id} className="border border-destructive/30 rounded-lg p-3 bg-white dark:bg-slate-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                          <div className="flex-1">
+                            <h5 className="font-semibold text-sm">{rental.tool.name}</h5>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Buyer: <span className="font-medium text-foreground">{rental.borrower?.name || "Unknown"}</span>
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Period: {rental.startDate} → {rental.endDate}
+                            </p>
+                            {rental.amountDeposited && (
+                              <p className="text-xs font-semibold text-destructive mt-1">
+                                Security Deposit: ₹{rental.amountDeposited}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex flex-col gap-2">
+                            <Badge variant="destructive">Pending Verification</Badge>
+                            <Button
+                              size="sm"
+                              className="whitespace-nowrap"
+                              onClick={() => {
+                                setSelectedRentalForReturn(rental);
+                                setReturnCheckDialogOpen(true);
+                              }}
+                            >
+                              <Eye className="h-4 w-4 mr-1" />
+                              Verify Return
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+>>>>>>> 10ee0524557df023ccc06ba51704e25bdb4e076a
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                )}
+
+                {/* Currently Borrowed Rentals */}
+                {activeRentals.filter(r => r.status === "BORROWED").length > 0 && (
+                  <div>
+                    <h4 className="font-semibold text-sm mb-3">Currently Rented Out</h4>
+                    <div className="space-y-3">
+                      {activeRentals.filter(r => r.status === "BORROWED").map(rental => (
+                        <div key={rental.id} className="border border-border/60 rounded-lg p-4 hover:bg-muted/50 transition-colors">
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div className="flex-1">
+                              <h5 className="font-semibold text-sm">{rental.tool.name}</h5>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                Rented by: <span className="font-medium text-foreground">{rental.borrower?.name || "Unknown"}</span>
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                Period: {rental.startDate} → {rental.endDate}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <Badge variant="outline" className="bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300">
+                                Active Rental
+                              </Badge>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -332,6 +461,22 @@ const SellerDashboard = () => {
       </div>
 
       <Footer />
+
+      {/* Return Condition Check Dialog */}
+      {selectedRentalForReturn && returnCheckDialogOpen && (
+        <ReturnConditionCheck
+          rentalId={selectedRentalForReturn.id}
+          ownerName={currentUser?.name || "Owner"}
+          borrowerName={selectedRentalForReturn.borrower?.name || "Buyer"}
+          toolName={selectedRentalForReturn.tool.name}
+          depositAmount={selectedRentalForReturn.amountDeposited || 0}
+          onSubmit={handleReturnConditionSubmit}
+          onCancel={() => {
+            setReturnCheckDialogOpen(false);
+            setSelectedRentalForReturn(null);
+          }}
+        />
+      )}
     </div>
   );
 };
