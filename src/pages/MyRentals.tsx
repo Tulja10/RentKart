@@ -7,10 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Clock, AlertCircle, CheckCircle, MessageSquare, Eye, Zap, RotateCcw, Lock } from "lucide-react";
 import { useUser } from "@/context/UserContext";
-<<<<<<< Updated upstream
 import { myRentals as mockRentals, Rental, ConditionRecord } from "@/lib/mockData";
-=======
->>>>>>> Stashed changes
 import { ExtendRentalDialog } from "@/components/ExtendRentalDialog";
 import { rentalsAPI } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
@@ -21,11 +18,11 @@ import { ConditionStatusBadge } from "@/components/ConditionStatusBadge";
 const MyRentals = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
+  const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<"all" | "REQUESTED" | "APPROVED" | "BORROWED">("all");
   const [extendDialogOpen, setExtendDialogOpen] = useState(false);
   const [selectedRentalForExtend, setSelectedRentalForExtend] = useState<any | null>(null);
-  const [rentals, setRentals] = useState<any[]>([]);
-  const { toast } = useToast();
+  const [rentals, setRentals] = useState<any[]>(mockRentals);
   const [pickupCheckDialogOpen, setPickupCheckDialogOpen] = useState(false);
   const [selectedRentalForPickup, setSelectedRentalForPickup] = useState<Rental | null>(null);
 
@@ -94,12 +91,11 @@ const MyRentals = () => {
 
   const handlePickupConditionSubmit = (conditionRecord: ConditionRecord) => {
     if (selectedRentalForPickup) {
-      selectedRentalForPickup.pickupCondition = conditionRecord;
-      selectedRentalForPickup.pickupConditionPending = false;
-      selectedRentalForPickup.status = "BORROWED";
-      alert("✓ Pickup condition verified! Item is now marked as borrowed.");
+      // Simulation of FSM change, in real app would trigger API update
+      toast({ title: "Success", description: "Pickup condition verified! Rental started." });
       setPickupCheckDialogOpen(false);
       setSelectedRentalForPickup(null);
+      window.location.reload();
     }
   };
 
@@ -214,17 +210,10 @@ const MyRentals = () => {
                           <span className="text-muted-foreground">Total Amount:</span>
                           <span className="font-semibold">₹{rental.totalPrice}</span>
                         </div>
-<<<<<<< Updated upstream
-                        {rental.amountDeposited && (
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="text-muted-foreground">Security Deposit:</span>
-                            <span className="font-semibold">₹{rental.amountDeposited}</span>
-=======
-                        {rental.status === "BORROWED" && (rental.amountDeposited || rental.depositAmount) && (
+                        {(rental.amountDeposited || rental.depositAmount) && (
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Security deposit:</span>
                             <span className="font-semibold">₹{rental.amountDeposited || rental.depositAmount}</span>
->>>>>>> Stashed changes
                           </div>
                         )}
                       </div>
@@ -248,14 +237,14 @@ const MyRentals = () => {
                     <div className="space-y-3">
                       <div>
                         <p className="text-xs text-muted-foreground mb-2">Rental Period</p>
-                        <p className="text-sm font-medium">{rental.startDate} to {rental.endDate}</p>
+                        <p className="text-sm font-medium">{new Date(rental.startDate).toLocaleDateString()} to {new Date(rental.endDate).toLocaleDateString()}</p>
                       </div>
                       <div>
                         <p className="text-xs text-muted-foreground mb-2">Owner</p>
                         <p className="text-sm font-medium">{rental.tool?.owner?.name || rental.seller?.name || 'Unknown'}</p>
                         <div className="flex items-center gap-1 mt-1">
-                          {[...Array(Math.round((rental.tool?.owner?.trustScore || rental.tool?.owner?.trustScores?.sellerScore || 0) / 20))].map((_, i) => (
-                            <span key={i} className="text-yellow-500">★</span>
+                          {[...Array(5)].map((_, i) => (
+                            <span key={i} className={`text-xs ${i < Math.round((rental.tool?.owner?.trustScore || rental.tool?.owner?.trustScores?.sellerScore || 0) / 20) ? "text-yellow-500" : "text-gray-300"}`}>★</span>
                           ))}
                           <span className="text-xs text-muted-foreground ml-1">
                             {rental.tool?.owner?.trustScore || rental.tool?.owner?.trustScores?.sellerScore || 0} trust score
@@ -307,7 +296,7 @@ const MyRentals = () => {
                           size="sm"
                           variant="outline"
                           className="w-full flex items-center gap-2"
-                          onClick={() => navigate(`/tools/${rental.tool._id || rental.tool.id}`)}
+                          onClick={() => navigate(`/tools/${rental.tool?._id || rental.tool?.id || ''}`)}
                         >
                           <Eye className="h-4 w-4" /> View Details
                         </Button>
@@ -316,7 +305,7 @@ const MyRentals = () => {
                             size="sm"
                             variant="outline"
                             className="w-full flex items-center gap-2"
-                            onClick={() => navigate(`/chat/${rental.id}`)}
+                            onClick={() => navigate(`/chat/${rental._id || rental.id}`)}
                           >
                             <MessageSquare className="h-4 w-4" /> Chat with Owner
                           </Button>
@@ -437,14 +426,13 @@ const MyRentals = () => {
                               size="sm"
                               variant="default"
                               className="w-full flex items-center gap-2"
-                              onClick={() => navigate(`/damage-check?rentalId=${rental.id}`)}
+                              onClick={() => navigate(`/damage-check?rentalId=${rental._id || rental.id}`)}
                               disabled={rental.pickupConditionPending}
                               title={rental.pickupConditionPending ? "Complete pickup verification first" : ""}
                             >
                               <RotateCcw className="h-4 w-4" /> Detailed Return Workflow
                             </Button>
                           </div>
-                        )}
                         )}
                       </div>
                     </div>
@@ -495,7 +483,7 @@ const MyRentals = () => {
       {/* Pickup Condition Check Dialog */}
       {selectedRentalForPickup && pickupCheckDialogOpen && (
         <PickupConditionCheck
-          rentalId={selectedRentalForPickup.id}
+          rentalId={selectedRentalForPickup._id || selectedRentalForPickup.id}
           borrowerName={currentUser?.name || "Borrower"}
           toolName={selectedRentalForPickup.tool.name}
           onSubmit={handlePickupConditionSubmit}

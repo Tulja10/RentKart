@@ -228,19 +228,9 @@ const SellerDashboard = () => {
                 <div key={rental._id || rental.id} className="border border-border/60 rounded-lg p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex-1">
-<<<<<<< Updated upstream
-                      <h5 className="font-semibold text-sm">{rental.tool?.name || "Unknown Tool"}</h5>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Rented by: <span className="font-medium text-foreground">{rental.buyer?.name || "Unknown"}</span>
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Period: {new Date(rental.startDate).toLocaleDateString()} → {new Date(rental.endDate).toLocaleDateString()}
-                      </p>
-=======
-                      <h4 className="font-semibold text-sm mb-1">{rental.toolName || rental.tool?.name || "Unknown Tool"}</h4>
-                      <p className="text-xs text-muted-foreground mb-2">Rented by: <span className="font-medium text-foreground">{rental.buyerName || rental.buyer?.name || "Unknown"}</span></p>
+                      <h4 className="font-semibold text-sm mb-1">{rental.tool?.name || rental.toolName || "Unknown Tool"}</h4>
+                      <p className="text-xs text-muted-foreground mb-2">Rented by: <span className="font-medium text-foreground">{rental.buyer?.name || rental.buyerName || "Unknown Buyer"}</span></p>
                       <p className="text-xs text-muted-foreground">Rental Period: {new Date(rental.startDate).toLocaleDateString()} → {new Date(rental.endDate).toLocaleDateString()}</p>
->>>>>>> Stashed changes
                     </div>
                     <div className="flex items-center gap-3">
                       <Badge variant="outline" className="bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300">
@@ -427,7 +417,7 @@ const SellerDashboard = () => {
       {/* Return Condition Check Dialog */}
       {selectedRentalForReturn && returnCheckDialogOpen && (
         <ReturnConditionCheck
-          rentalId={selectedRentalForReturn.id}
+          rentalId={selectedRentalForReturn._id || selectedRentalForReturn.id}
           ownerName={currentUser?.name || "Owner"}
           borrowerName={selectedRentalForReturn.borrower?.name || "Buyer"}
           toolName={selectedRentalForReturn.tool.name}

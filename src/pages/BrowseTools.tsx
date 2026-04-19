@@ -116,6 +116,7 @@ const BrowseTools = () => {
       result = result.filter(t => t.distance <= maxDistance);
     }
     if (availableOnly) result = result.filter(t => t.available);
+    
     // Sort based on connections if selected, otherwise by distance/price
     result.sort((a, b) => {
       if (sortBy === "connections") {
@@ -222,38 +223,12 @@ const BrowseTools = () => {
             <p className="text-sm text-muted-foreground mt-1">{filtered.length} tools available</p>
           </div>
           <div className="flex items-center gap-2">
-<<<<<<< Updated upstream
             <div className="hidden sm:flex items-center bg-secondary/80 rounded-xl p-1 border border-border/60">
               {currentUser && (
                 <Button variant={sortBy === "connections" ? "default" : "ghost"} size="sm" onClick={() => setSortBy("connections")} className={`rounded-lg text-xs ${sortBy === "connections" ? "bg-card shadow-soft text-foreground" : ""}`}>Your Network</Button>
               )}
               <Button variant={sortBy === "nearest" ? "default" : "ghost"} size="sm" onClick={() => setSortBy("nearest")} className={`rounded-lg text-xs ${sortBy === "nearest" ? "bg-card shadow-soft text-foreground" : ""}`}>Nearest</Button>
               <Button variant={sortBy === "cheapest" ? "default" : "ghost"} size="sm" onClick={() => setSortBy("cheapest")} className={`rounded-lg text-xs ${sortBy === "cheapest" ? "bg-card shadow-soft text-foreground" : ""}`}>Cheapest</Button>
-=======
-            <div className="hidden sm:flex items-center bg-muted/50 rounded-xl p-1 border border-border/60">
-              <button
-                onClick={() => setSortBy("nearest")}
-                className={cn(
-                  "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200",
-                  sortBy === "nearest"
-                    ? "bg-white text-primary shadow-soft"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
-                )}
-              >
-                Nearest
-              </button>
-              <button
-                onClick={() => setSortBy("cheapest")}
-                className={cn(
-                  "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200",
-                  sortBy === "cheapest"
-                    ? "bg-white text-primary shadow-soft"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/80"
-                )}
-              >
-                Cheapest
-              </button>
->>>>>>> Stashed changes
             </div>
             <Button variant="outline" size="sm" className="md:hidden rounded-xl border-border/60" onClick={() => setShowFilters(!showFilters)}>
               {showFilters ? <X className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}
