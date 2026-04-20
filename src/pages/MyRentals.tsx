@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Clock, AlertCircle, CheckCircle, MessageSquare, Eye, Zap, RotateCcw, Lock } from "lucide-react";
 import { useUser } from "@/context/UserContext";
@@ -324,21 +324,7 @@ const MyRentals = () => {
                             >
                               <Lock className="h-4 w-4" /> Verify & Confirm Pickup
                             </Button>
-                            <Button 
-                              className="w-full bg-blue-600 hover:bg-blue-700 text-white" 
-                              size="sm"
-                              onClick={async () => {
-                                try {
-                                  await rentalsAPI.inspect(rental._id || rental.id);
-                                  toast({ title: "Success", description: "Inspection started" });
-                                  window.location.reload();
-                                } catch(err: any) {
-                                  toast({ title: "Error", description: err.message, variant: "destructive" });
-                                }
-                              }}
-                            >
-                              Inspect Tool (Legacy/API)
-                            </Button>
+
                           </div>
                         )}
 
@@ -394,21 +380,7 @@ const MyRentals = () => {
                                 <AlertCircle className="h-4 w-4" /> ⚠️ Complete Pickup Verification
                               </Button>
                             )}
-                            <Button 
-                              className="w-full bg-yellow-600 hover:bg-yellow-700 text-white" 
-                              size="sm"
-                              onClick={async () => {
-                                try {
-                                  await rentalsAPI.returnTool(rental._id || rental.id);
-                                  toast({ title: "Success", description: "Tool returned to owner." });
-                                  window.location.reload();
-                                } catch(err: any) {
-                                  toast({ title: "Error", description: err.message, variant: "destructive" });
-                                }
-                              }}
-                            >
-                              Return Tool (API)
-                            </Button>
+
                             <Button
                               size="sm"
                               variant="outline"

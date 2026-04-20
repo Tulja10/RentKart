@@ -18,10 +18,12 @@ import { cn } from "@/lib/utils";
 const BrowseTools = () => {
   const [searchParams] = useSearchParams();
   const initialCategory = searchParams.get("category") || "";
+  const initialSearch = searchParams.get("search") || "";
   const { toast } = useToast();
   const { currentUser } = useUser();
 
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [priceRange, setPriceRange] = useState([0, 500]);
   const [maxDistance, setMaxDistance] = useState(10);
   const [availableOnly, setAvailableOnly] = useState(false);
@@ -40,6 +42,12 @@ const BrowseTools = () => {
     }, 400);
     return () => clearTimeout(handler);
   }, [maxDistance]);
+
+  // Sync with URL params
+  useEffect(() => {
+    setSelectedCategory(searchParams.get("category") || "");
+    setSearchQuery(searchParams.get("search") || "");
+  }, [searchParams]);
 
   // Fetch location on mount
   useEffect(() => {
@@ -64,6 +72,7 @@ const BrowseTools = () => {
       try {
         const params: Record<string, string> = {};
         if (selectedCategory) params.category = selectedCategory;
+        if (searchQuery) params.search = searchQuery;
         if (sortBy === "cheapest") params.sort = "cheapest";
         if (availableOnly) params.available = "true";
         if (userLocation) {
@@ -83,16 +92,7 @@ const BrowseTools = () => {
     if (userLocation) {
       fetchTools();
     }
-  }, [selectedCategory, sortBy, availableOnly, userLocation, debouncedDistance]);
-
-  // Helper function to get connection level with a seller
-  const getConnectionLevel = (sellerId: string) => {
-    if (!currentUser) return "none";
-    const connection = userConnections.find(
-      c => c.userId === currentUser.id && c.targetUserId === sellerId
-    );
-    return connection?.level || "none";
-  };
+  }, [selectedCategory, searchQuery, sortBy, availableOnly, userLocation, debouncedDistance]);
 
   // Helper function to get connection priority for sorting
   const getConnectionPriority = (level: string) => {
@@ -109,12 +109,33 @@ const BrowseTools = () => {
   };
 
   const filtered = useMemo(() => {
+    // Helper function to get connection level with a seller
+    const getConnectionLevel = (sellerId: string) => {
+      if (!currentUser) return "none";
+      const connection = userConnections.find(
+        c => c.userId === currentUser.id && c.targetUserId === sellerId
+      );
+      return connection?.level || "none";
+    };
+
     let result = [...tools];
     if (selectedCategory) result = result.filter(t => t.category === selectedCategory);
-    result = result.filter(t => t.pricePerDay >= priceRange[0] && t.pricePerDay <= priceRange[1]);
-    if (typeof result[0]?.distance === 'number') {
-      result = result.filter(t => t.distance <= maxDistance);
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(t => 
+        t.name.toLowerCase().includes(q) || 
+        t.description.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q)
+      );
     }
+    result = result.filter(t => t.pricePerDay >= priceRange[0] && t.pricePerDay <= priceRange[1]);
+    
+    // Apply distance filter correctly per-item
+    result = result.filter(t => {
+      // If tool has no distance (edge case), we show it. 
+      // If it has distance, it must be within maxDistance.
+      return typeof t.distance !== 'number' || t.distance <= maxDistance;
+    });
     if (availableOnly) result = result.filter(t => t.available);
     
     // Sort based on connections if selected, otherwise by distance/price
@@ -137,7 +158,7 @@ const BrowseTools = () => {
       }
     });
     return result;
-  }, [tools, selectedCategory, priceRange, maxDistance, availableOnly, sortBy, currentUser]);
+  }, [tools, selectedCategory, searchQuery, priceRange, maxDistance, availableOnly, sortBy, currentUser]);
 
   const handleRequestRental = (tool: Tool) => {
     setSelectedToolForRequest(tool);
@@ -156,6 +177,15 @@ const BrowseTools = () => {
       title: "Rental Request Sent!",
       description: `Your request for ${selectedToolForRequest?.name} has been sent to ${selectedToolForRequest?.owner.name}`,
     });
+  };
+
+  const clearFilters = () => {
+    setSelectedCategory("");
+    setSearchQuery("");
+    setPriceRange([0, 500]);
+    setMaxDistance(20);
+    setAvailableOnly(false);
+    navigate("/browse");
   };
 
   const FilterPanel = () => (
@@ -264,18 +294,27 @@ const BrowseTools = () => {
             </div>
           )}
 
-          <div className="flex-1">
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map(t => <ToolCard key={t.id} tool={t} onRequestRental={handleRequestRental} />)}
-            </div>
-            {filtered.length === 0 && (
-              <div className="text-center py-24 text-muted-foreground">
-                <div className="text-4xl mb-3">🔍</div>
-                <p className="text-lg font-semibold text-foreground">No tools found</p>
-                <p className="text-sm mt-1">Try adjusting your filters</p>
+            {filtered.length > 0 ? (
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {filtered.map(t => <ToolCard key={t.id} tool={t} onRequestRental={handleRequestRental} />)}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center p-12 bg-card rounded-2xl border border-dashed border-border/80 text-center animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <div className="h-20 w-20 rounded-full bg-secondary flex items-center justify-center mb-6">
+                  <X className="h-10 w-10 text-muted-foreground" />
+                </div>
+                <h3 className="text-xl font-bold mb-2">No tools found</h3>
+                <p className="text-muted-foreground max-w-xs mb-8">
+                  We couldn't find any tools matching your current filters. Try adjusting your search or distance settings.
+                </p>
+                <Button 
+                  onClick={clearFilters}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl px-8"
+                >
+                  Clear all filters
+                </Button>
               </div>
             )}
-          </div>
         </div>
       </div>
 

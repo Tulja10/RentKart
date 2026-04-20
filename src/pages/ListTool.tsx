@@ -10,6 +10,8 @@ import { Upload, ImagePlus, FileText, Lock, AlertCircle, Check, X, ChevronLeft, 
 import { useUser } from "@/context/UserContext";
 import { useToast } from "@/hooks/use-toast";
 import { toolsAPI } from "@/lib/api";
+import { Calendar } from "@/components/ui/calendar";
+import { formatLocalDate } from "@/lib/utils";
 
 interface FormErrors {
   toolName?: string;
@@ -519,86 +521,43 @@ const ListTool = () => {
           {/* Availability Calendar */}
           <div className="space-y-3 rounded-xl border bg-card p-5">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-semibold">Availability Calendar</label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowCalendar(!showCalendar)}
-              >
-                {showCalendar ? "Hide" : "Show"}
-              </Button>
+              <div>
+                <label className="text-sm font-semibold">Availability Calendar</label>
+                <p className="text-[10px] text-muted-foreground mt-0.5">
+                  Select all dates when this tool will be <strong>unavailable</strong> for rent.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-medium bg-red-100 text-red-700 px-2 py-0.5 rounded-full">
+                  {unavailableDates.length} days blocked
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowCalendar(!showCalendar)}
+                  className="h-8 rounded-lg"
+                >
+                  {showCalendar ? "Hide Calendar" : "Manage Availability"}
+                </Button>
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Click on dates to mark them as unavailable. Leave some dates available for rentals.
-            </p>
 
             {showCalendar && (
-              <div className="mt-4 p-4 border rounded-lg bg-muted/30">
-                <div className="flex items-center justify-between mb-4">
-                  <button
-                    type="button"
-                    onClick={prevMonth}
-                    className="p-1 hover:bg-muted rounded"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <h3 className="font-semibold">
-                    {calendarMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={nextMonth}
-                    className="p-1 hover:bg-muted rounded"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-7 gap-1 mb-2">
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                    <div key={day} className="text-center text-xs font-medium text-muted-foreground py-2">
-                      {day}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="grid grid-cols-7 gap-1">
-                  {renderCalendar().map((day, index) => {
-                    if (day === null) {
-                      return <div key={`empty-${index}`} className="aspect-square" />;
+              <div className="mt-4 p-4 border rounded-2xl bg-muted/20 flex justify-center animate-in fade-in zoom-in duration-200">
+                <Calendar
+                  mode="multiple"
+                  selected={unavailableDates.map(d => new Date(d + 'T00:00:00'))}
+                  onSelect={(dates) => {
+                    const newDates = (dates || []).map(d => formatLocalDate(d));
+                    // Only update if the selection has actually changed to avoid lag
+                    if (JSON.stringify(newDates.sort()) !== JSON.stringify([...unavailableDates].sort())) {
+                      setUnavailableDates(newDates);
                     }
-
-                    const dateObj = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day);
-                    const dateString = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
-
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
-                    const isPast = dateObj < today;
-                    const isUnavailable = unavailableDates.includes(dateString);
-
-                    return (
-                      <button
-                        key={day}
-                        type="button"
-                        onClick={() => !isPast && toggleUnavailableDate(dateString)}
-                        disabled={isPast}
-                        className={`aspect-square rounded text-xs font-medium transition-colors ${isPast
-                            ? "opacity-30 cursor-not-allowed bg-muted text-muted-foreground"
-                            : isUnavailable
-                              ? "bg-red-500 text-white hover:bg-red-600"
-                              : "bg-muted text-foreground hover:bg-primary/20"
-                          }`}
-                      >
-                        {day}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <p className="text-xs text-muted-foreground mt-3">
-                  Unavailable dates: <span className="font-medium">{unavailableDates.length}</span>
-                </p>
+                  }}
+                  className="rounded-md border shadow-sm bg-card"
+                  disabled={{ before: new Date() }}
+                />
               </div>
             )}
           </div>

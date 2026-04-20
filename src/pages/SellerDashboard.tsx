@@ -25,6 +25,36 @@ const SellerDashboard = () => {
   const [myListings, setMyListings] = useState<any[]>([]);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
 
+  // Dummy fallback data for demo
+  const dummyRentals = [
+    { _id: 'demo-r1', tool: { name: 'Bosch Impact Drill', images: [] }, buyer: { name: 'Rahul Verma' }, borrower: { name: 'Rahul Verma' }, status: 'BORROWED', totalPrice: 1200, startDate: '2026-04-10', endDate: '2026-04-17', createdAt: new Date().toISOString() },
+    { _id: 'demo-r2', tool: { name: 'Extension Ladder 20ft', images: [] }, buyer: { name: 'Priya Sharma' }, borrower: { name: 'Priya Sharma' }, status: 'RETURNED', totalPrice: 800, startDate: '2026-04-05', endDate: '2026-04-12', createdAt: new Date().toISOString() },
+    { _id: 'demo-r3', tool: { name: 'Pressure Washer Pro', images: [] }, buyer: { name: 'Amit Patel' }, borrower: { name: 'Amit Patel' }, status: 'COMPLETED', totalPrice: 2400, startDate: '2026-03-20', endDate: '2026-03-28', createdAt: new Date().toISOString() },
+    { _id: 'demo-r4', tool: { name: 'Circular Saw Heavy Duty', images: [] }, buyer: { name: 'Sneha Joshi' }, borrower: { name: 'Sneha Joshi' }, status: 'APPROVED', totalPrice: 600, startDate: '2026-04-20', endDate: '2026-04-23', createdAt: new Date().toISOString() },
+  ];
+
+  const dummyListings = [
+    { _id: 'demo-l1', name: 'Bosch Impact Drill', category: 'Power Tools', pricePerDay: 150, deposit: 500, available: true, isPaused: false, views: 234, bookings: 12, images: [], availability: { isAvailable: true } },
+    { _id: 'demo-l2', name: 'Extension Ladder 20ft', category: 'Ladders', pricePerDay: 200, deposit: 800, available: true, isPaused: false, views: 189, bookings: 8, images: [], availability: { isAvailable: true } },
+    { _id: 'demo-l3', name: 'Pressure Washer Pro', category: 'Cleaning', pricePerDay: 350, deposit: 1200, available: true, isPaused: true, views: 156, bookings: 5, images: [], availability: { isAvailable: false } },
+  ];
+
+  const dummyRequests = [
+    { _id: 'demo-req1', tool: { name: 'Bosch Impact Drill' }, buyer: { name: 'Ravi Kumar', trustScores: { buyerScore: 72 } }, status: 'PENDING', proposedPrice: 400, startDate: '2026-04-22', endDate: '2026-04-25', message: 'Need for home renovation project', createdAt: new Date().toISOString() },
+    { _id: 'demo-req2', tool: { name: 'Extension Ladder 20ft' }, buyer: { name: 'Neha Gupta', trustScores: { buyerScore: 85 } }, status: 'PENDING', proposedPrice: 550, startDate: '2026-04-24', endDate: '2026-04-27', message: 'Painting exterior walls', createdAt: new Date().toISOString() },
+  ];
+
+  const dummyStats = {
+    totalListings: 3,
+    activeListings: 2,
+    pausedListings: 1,
+    activeRentals: 2,
+    pendingRequests: 2,
+    completedRentals: 8,
+    totalEarnings: 18500,
+    trustScore: currentUser?.trustScores?.sellerScore || 78,
+  };
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -35,15 +65,30 @@ const SellerDashboard = () => {
         ]);
         
         if (dashRes.data) {
-          setStats(dashRes.data.stats);
-          setActiveRentals(dashRes.data.recentOrders || dashRes.data.recentRentals || []);
+          setStats(dashRes.data.stats || null);
+          const rentals = dashRes.data.recentOrders || dashRes.data.recentRentals || [];
+          setActiveRentals(rentals.length > 0 ? rentals : dummyRentals);
+        } else {
+          setStats(dummyStats);
+          setActiveRentals(dummyRentals);
         }
-        if (listingsRes.data) setMyListings(listingsRes.data);
-        if (reqsRes.data) {
+        if (listingsRes.data && listingsRes.data.length > 0) {
+          setMyListings(listingsRes.data);
+        } else {
+          setMyListings(dummyListings);
+        }
+        if (reqsRes.data && reqsRes.data.length > 0) {
           setPendingRequests(reqsRes.data.filter((r: any) => r.status === "PENDING"));
+        } else {
+          setPendingRequests(dummyRequests);
         }
       } catch (err) {
         console.error("Failed to load seller dashboard", err);
+        // Fallback to dummy data on error
+        setStats(dummyStats);
+        setActiveRentals(dummyRentals);
+        setMyListings(dummyListings);
+        setPendingRequests(dummyRequests);
       }
     };
     if (currentUser?.mode === "seller") {

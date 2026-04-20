@@ -6,23 +6,77 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, Send } from "lucide-react";
-import { myRentals } from "@/lib/mockData";
-import { ChatMessage } from "@/lib/mockData";
+import { myRentals, ChatMessage as MockChatMsg } from "@/lib/mockData";
+import { rentalsAPI, chatAPI } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/context/UserContext";
+
+interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  timestamp: string;
+}
 
 const Chat = () => {
   const navigate = useNavigate();
+  const { currentUser } = useUser();
+  const { toast } = useToast();
   const { rentalId } = useParams<{ rentalId: string }>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
+  const [rental, setRental] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const rental = myRentals.find((r) => r.id === rentalId);
-
   useEffect(() => {
-    if (rental?.chatMessages) {
-      setMessages(rental.chatMessages);
-    }
-  }, [rental]);
+    const fetchChatData = async () => {
+      if (!rentalId) return;
+      setLoading(true);
+
+      try {
+        // 1. Try to find in mocks first for local testing
+        const mockRental = myRentals.find((r) => r.id === rentalId);
+        
+        if (mockRental) {
+          setRental(mockRental);
+          if (mockRental.chatMessages) {
+            setMessages(mockRental.chatMessages as any);
+          }
+          setLoading(false);
+          return;
+        }
+
+        // 2. Otherwise fetch from API
+        const rentalRes = await rentalsAPI.getById(rentalId);
+        if (rentalRes.data) {
+          setRental(rentalRes.data);
+          
+          // Fetch messages for this rental
+          const msgRes = await chatAPI.getMessages(rentalId);
+          if (msgRes.data) {
+            // Transform API messages to internal format if needed
+            const formatted = (msgRes.data as any[]).map(m => ({
+              id: m._id || m.id,
+              senderId: m.sender?._id === currentUser?.id ? "me" : m.sender?._id,
+              senderName: m.sender?.name,
+              text: m.text,
+              timestamp: new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            }));
+            setMessages(formatted);
+          }
+        }
+      } catch (err: any) {
+        console.error("Chat loading error:", err);
+        // Fallback or error handled by UI
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchChatData();
+  }, [rentalId, currentUser]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -30,17 +84,31 @@ const Chat = () => {
     }
   }, [messages]);
 
-  const handleSendMessage = () => {
-    if (newMessage.trim()) {
+  const handleSendMessage = async () => {
+    if (newMessage.trim() && rentalId) {
+      const text = newMessage.trim();
+      setNewMessage(""); // Clear early for UX
+
+      // Optimistic update
+      const tempId = Date.now().toString();
       const newMsg: ChatMessage = {
-        id: Date.now().toString(),
+        id: tempId,
         senderId: "me",
         senderName: "You",
-        text: newMessage,
-        timestamp: new Date().toLocaleString(),
+        text: text,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
-      setMessages([...messages, newMsg]);
-      setNewMessage("");
+      setMessages(prev => [...prev, newMsg]);
+
+      try {
+        // Only call API if it's not a mock rental
+        if (rental && !rental.id?.startsWith('r')) {
+          await chatAPI.sendMessage(rentalId, text);
+        }
+      } catch (err: any) {
+        toast({ title: "Error", description: "Failed to send message", variant: "destructive" });
+        // Optionally remove optimistic message or show error icon
+      }
     }
   };
 
@@ -50,6 +118,23 @@ const Chat = () => {
       handleSendMessage();
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Navbar />
+        <div className="container mx-auto flex-1 px-4 py-8 max-w-2xl flex items-center justify-center">
+          <Card className="w-full h-96 flex items-center justify-center border-dashed">
+            <div className="text-center">
+              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+              <p className="text-muted-foreground">Opening secure chat...</p>
+            </div>
+          </Card>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!rental) {
     return (

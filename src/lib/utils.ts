@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { format } from "date-fns";
 import { NegotiatedOffer } from "./mockData";
 
 export function cn(...inputs: ClassValue[]) {
@@ -51,4 +52,9 @@ export function createOffer(
     createdAt: now.toISOString(),
     expiresAt: expiresAt.toISOString(),
   };
+}
+
+export function formatLocalDate(date: Date): string {
+  // Using date-fns format is safest for local time strings without UTC offset issues
+  return format(date, "yyyy-MM-dd");
 }

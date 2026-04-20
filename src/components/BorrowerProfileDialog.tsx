@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { TrustBadge } from "@/components/TrustBadge";
 import { StarRating } from "@/components/StarRating";
 import type { ToolOwner } from "@/lib/mockData";
-import { User, Shield, Phone, CheckCircle, AlertTriangle } from "lucide-react";
+import { User, Shield, Phone, CheckCircle, AlertTriangle, Mail } from "lucide-react";
 
 interface BorrowerProfileDialogProps {
   borrower: ToolOwner;
@@ -54,6 +54,10 @@ export function BorrowerProfileDialog({ borrower }: BorrowerProfileDialogProps) 
               <div className="flex items-center gap-2 text-sm">
                 <Shield className={`h-4 w-4 ${borrower.idVerified ? 'text-success' : 'text-muted-foreground'}`} />
                 <span>ID {borrower.idVerified ? 'Verified' : 'Not Verified'}</span>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <Mail className={`h-4 w-4 ${borrower.emailVerified ? 'text-success' : 'text-muted-foreground'}`} />
+                <span>Email {borrower.emailVerified ? 'Verified' : 'Not Verified'}</span>
               </div>
             </div>
           </div>

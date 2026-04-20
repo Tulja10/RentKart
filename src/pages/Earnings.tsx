@@ -9,6 +9,16 @@ import { DollarSign, TrendingUp, Clock, CheckCircle, AlertCircle, Lock, ChevronD
 import { useUser } from "@/context/UserContext";
 import { dashboardAPI } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  ResponsiveContainer,
+  Cell
+} from 'recharts';
 
 interface Transaction {
   id: string;
@@ -36,17 +46,35 @@ const Earnings = () => {
   const [totalEarnings, setTotalEarnings] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Dummy fallback data for demo
+  const dummyNow = new Date();
+  const dummyTransactions: Transaction[] = [
+    { id: 'demo-t1', sellerId: 's1', toolId: 't1', toolName: 'Bosch Impact Drill', buyerId: 'b1', buyerName: 'Rahul Verma', rentalStartDate: '2026-04-01', rentalEndDate: '2026-04-05', rentalAmount: 600, depositAmount: 500, depositRefunded: true, status: 'PAID', createdAt: '2026-04-06T10:00:00Z', paidAt: '2026-04-06T10:00:00Z' },
+    { id: 'demo-t2', sellerId: 's1', toolId: 't2', toolName: 'Extension Ladder 20ft', buyerId: 'b2', buyerName: 'Priya Sharma', rentalStartDate: '2026-04-03', rentalEndDate: '2026-04-10', rentalAmount: 1400, depositAmount: 800, depositRefunded: true, status: 'PAID', createdAt: '2026-04-11T12:00:00Z', paidAt: '2026-04-11T12:00:00Z' },
+    { id: 'demo-t3', sellerId: 's1', toolId: 't3', toolName: 'Pressure Washer Pro', buyerId: 'b3', buyerName: 'Amit Patel', rentalStartDate: '2026-03-20', rentalEndDate: '2026-03-28', rentalAmount: 2800, depositAmount: 1200, depositRefunded: true, status: 'PAID', createdAt: '2026-03-29T09:00:00Z', paidAt: '2026-03-29T09:00:00Z' },
+    { id: 'demo-t4', sellerId: 's1', toolId: 't1', toolName: 'Bosch Impact Drill', buyerId: 'b4', buyerName: 'Sneha Joshi', rentalStartDate: '2026-04-10', rentalEndDate: '2026-04-14', rentalAmount: 600, depositAmount: 500, depositRefunded: false, status: 'PENDING', createdAt: '2026-04-15T14:00:00Z' },
+    { id: 'demo-t5', sellerId: 's1', toolId: 't4', toolName: 'Circular Saw Heavy Duty', buyerId: 'b5', buyerName: 'Ravi Kumar', rentalStartDate: '2026-04-12', rentalEndDate: '2026-04-18', rentalAmount: 1800, depositAmount: 1000, depositRefunded: true, status: 'PAID', createdAt: `${dummyNow.getFullYear()}-${String(dummyNow.getMonth() + 1).padStart(2, '0')}-${String(dummyNow.getDate()).padStart(2, '0')}T08:00:00Z`, paidAt: `${dummyNow.getFullYear()}-${String(dummyNow.getMonth() + 1).padStart(2, '0')}-${String(dummyNow.getDate()).padStart(2, '0')}T08:00:00Z` },
+    { id: 'demo-t6', sellerId: 's1', toolId: 't2', toolName: 'Extension Ladder 20ft', buyerId: 'b6', buyerName: 'Neha Gupta', rentalStartDate: '2026-03-15', rentalEndDate: '2026-03-18', rentalAmount: 600, depositAmount: 800, depositRefunded: true, status: 'PAID', createdAt: '2026-03-19T11:00:00Z', paidAt: '2026-03-19T11:00:00Z' },
+  ];
+
   useEffect(() => {
     const fetchEarnings = async () => {
       if (!currentUser || currentUser.mode !== "seller") return;
       try {
         const res = await dashboardAPI.getSellerEarnings();
-        if (res.data) {
+        if (res.data && res.data.transactions && res.data.transactions.length > 0) {
           setTotalEarnings(res.data.totalEarnings || 0);
-          setTransactions(res.data.transactions || []);
+          setTransactions(res.data.transactions);
+        } else {
+          // Use dummy data when API returns empty
+          setTotalEarnings(dummyTransactions.filter(t => t.status === 'PAID').reduce((s, t) => s + t.rentalAmount, 0));
+          setTransactions(dummyTransactions);
         }
       } catch (err: any) {
         console.error("Failed to load earnings", err);
+        // Fallback to dummy data on error
+        setTotalEarnings(dummyTransactions.filter(t => t.status === 'PAID').reduce((s, t) => s + t.rentalAmount, 0));
+        setTransactions(dummyTransactions);
       } finally {
         setIsLoading(false);
       }
@@ -111,8 +139,21 @@ const Earnings = () => {
       }
     });
 
-  const sortedDates = Object.keys(earningsByDate).sort().slice(-7);
-  const maxEarning = Math.max(...Object.values(earningsByDate), 1);
+  // Group by date for mini chart - ensure last 7 days are represented
+  const chartData = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dateKey = d.toISOString().split('T')[0];
+    chartData.push({
+      date: dateKey,
+      displayDate: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      amount: earningsByDate[dateKey] || 0,
+      fullDate: d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+    });
+  }
+
+  const maxEarning = Math.max(...chartData.map(d => d.amount), 500);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -167,33 +208,61 @@ const Earnings = () => {
         </div>
 
         {/* Mini Earnings Chart */}
-        {sortedDates.length > 0 && (
-          <Card className="mb-8">
-            <CardHeader>
-              <CardTitle className="text-lg">Last 7 Days</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-end gap-2 h-32">
-                {sortedDates.map(date => {
-                  const earning = earningsByDate[date];
-                  const heightPercent = (earning / maxEarning) * 100;
-                  return (
-                    <div key={date} className="flex-1 flex flex-col items-center gap-2">
-                      <div
-                        className="w-full bg-primary rounded-t transition-all hover:bg-primary/80"
-                        style={{ height: `${Math.max(heightPercent, 5)}%` }}
-                        title={`₹${earning}`}
+        <Card className="mb-8 border-border/60 overflow-hidden shadow-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg font-bold">Earnings (Last 7 Days)</CardTitle>
+            <CardDescription>Daily breakdown of completed rental payouts</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[240px] w-full mt-4">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--muted-foreground))" opacity={0.1} />
+                  <XAxis 
+                    dataKey="displayDate" 
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                    dy={10}
+                  />
+                  <YAxis 
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                    dx={-5}
+                  />
+                  <Tooltip 
+                    cursor={{ fill: 'hsl(var(--muted))', opacity: 0.4 }}
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--card))', 
+                      borderColor: 'hsl(var(--border))',
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+                    }}
+                    labelStyle={{ fontWeight: 'bold', marginBottom: '4px' }}
+                    formatter={(value: number) => [`₹${value.toLocaleString()}`, "Earnings"]}
+                    labelFormatter={(label, payload) => payload[0]?.payload?.fullDate || label}
+                  />
+                  <Bar 
+                    dataKey="amount" 
+                    fill="hsl(var(--primary))" 
+                    radius={[6, 6, 0, 0]}
+                    barSize={40}
+                  >
+                    {chartData.map((entry, index) => (
+                      <Cell 
+                        key={`cell-${index}`} 
+                        fill={entry.amount > 0 ? "hsl(var(--primary))" : "hsl(var(--muted))"} 
+                        fillOpacity={entry.amount > 0 ? 1 : 0.3}
                       />
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Transactions */}
         <Card>

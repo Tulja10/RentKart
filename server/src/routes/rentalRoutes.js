@@ -34,6 +34,7 @@ router.use(auth);
 
 router.get('/my-rentals', getMyRentals);
 router.get('/my-listings-rentals', getMyListingsRentals);
+router.get('/:id', require('../controllers/rentalController').getRentalById);
 
 // FSM state transitions
 router.post('/:id/approve', approveRental);

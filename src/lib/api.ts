@@ -98,14 +98,15 @@ export const toolsAPI = {
 export const rentalsAPI = {
   getMyRentals: () => apiFetch('/rentals/my-rentals'),
   getMyListingsRentals: () => apiFetch('/rentals/my-listings-rentals'),
+  getById: (id: string) => apiFetch(`/rentals/${id}`),
 
   approve: (id: string) => apiFetch(`/rentals/${id}/approve`, { method: 'POST' }),
   reject: (id: string) => apiFetch(`/rentals/${id}/reject`, { method: 'POST' }),
   inspect: (id: string) => apiFetch(`/rentals/${id}/inspect`, { method: 'POST' }),
-  acceptCondition: (id: string, conditionNotes?: string) =>
-    apiFetch(`/rentals/${id}/accept-condition`, { method: 'POST', body: JSON.stringify({ conditionNotes }) }),
-  rejectCondition: (id: string, reason?: string) =>
-    apiFetch(`/rentals/${id}/reject-condition`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  acceptCondition: (id: string, data?: { conditionNotes?: string }) =>
+    apiFetch(`/rentals/${id}/accept-condition`, { method: 'POST', body: JSON.stringify(data || {}) }),
+  rejectCondition: (id: string, data?: { reason?: string }) =>
+    apiFetch(`/rentals/${id}/reject-condition`, { method: 'POST', body: JSON.stringify(data || {}) }),
   returnTool: (id: string) => apiFetch(`/rentals/${id}/return`, { method: 'POST' }),
   complete: (id: string) => apiFetch(`/rentals/${id}/complete`, { method: 'POST' }),
   reportDamage: (id: string, data: { damageNotes: string; damageCost: number }) =>

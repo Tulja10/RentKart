@@ -6,11 +6,13 @@ import { useNavigate } from "react-router-dom";
 interface SearchAutocompleteProps {
   placeholder?: string;
   className?: string;
+  containerClassName?: string;
 }
 
 export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
   placeholder = "Drill, ladder, saw...",
   className = "",
+  containerClassName = "rounded-xl bg-secondary/70 px-4 py-3.5",
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
@@ -51,16 +53,15 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
   const handleSelectSuggestion = (suggestion: string) => {
     setSearchQuery(suggestion);
     setIsOpen(false);
-    // Navigate to browse page with search query
-    const matchingCategory = tools.find(
-      (t) =>
-        t.category.toLowerCase() === suggestion.toLowerCase() ||
-        t.subcategory?.toLowerCase() === suggestion.toLowerCase()
-    );
-
-    if (matchingCategory) {
-      navigate(`/browse?category=${encodeURIComponent(matchingCategory.category)}`);
+    
+    // Check if the suggestion exactly matches a main category
+    const mainCategory = categories.find(c => c.name.toLowerCase() === suggestion.toLowerCase());
+    
+    if (mainCategory) {
+      navigate(`/browse?category=${encodeURIComponent(mainCategory.name)}`);
     } else {
+      // For subcategories or specific tool names, use the search parameter
+      // This ensures we find the exact item(s) the user saw in suggestions
       navigate(`/browse?search=${encodeURIComponent(suggestion)}`);
     }
   };
@@ -82,7 +83,7 @@ export const SearchAutocomplete: React.FC<SearchAutocompleteProps> = ({
 
   return (
     <div className={`relative w-full ${className}`}>
-      <div className="flex flex-1 items-center gap-2.5 rounded-xl bg-secondary/70 px-4 py-3.5 transition-colors focus-within:bg-secondary">
+      <div className={`flex flex-1 items-center gap-2.5 transition-all duration-200 focus-within:bg-secondary focus-within:shadow-card ${containerClassName}`}>
         <Search className="h-4 w-4 text-primary shrink-0" />
         <input
           placeholder={placeholder}

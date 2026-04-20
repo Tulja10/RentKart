@@ -186,7 +186,15 @@ const getMyListings = async (req, res, next) => {
  */
 const getToolById = async (req, res, next) => {
   try {
-    const tool = await Tool.findById(req.params.id)
+    const { id } = req.params;
+    
+    // Check if ID is a valid MongoDB ObjectId
+    const mongoose = require('mongoose');
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return error(res, 'Tool not found or invalid tool id', 404);
+    }
+
+    const tool = await Tool.findById(id)
       .populate('owner', 'name avatar trustScores isSeller phoneVerified sellerProfile totalRentals completedRentals damageReports createdAt');
 
     if (!tool) {
@@ -334,6 +342,7 @@ function formatToolPlainObject(t) {
     available: t.available,
     location: t.location,
     usageGuide: t.usageGuide,
+    unavailableDates: t.unavailableDates || [],
     status: t.status,
     views: t.views,
     bookings: t.bookings,

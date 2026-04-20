@@ -112,6 +112,29 @@ const getMyListingsRentals = async (req, res, next) => {
 };
 
 /**
+ * GET /api/rentals/:id
+ * Get a specific rental by ID
+ */
+const getRentalById = async (req, res, next) => {
+  try {
+    const rental = await populateRental(Rental.findById(req.params.id));
+    
+    if (!rental) {
+      return error(res, 'Rental not found', 404);
+    }
+
+    // Security check: only borrower or seller can view
+    if (rental.buyer.toString() !== req.user._id && rental.seller.toString() !== req.user._id) {
+      return error(res, 'Unauthorized to view this rental', 403);
+    }
+
+    return success(res, 'Rental fetched', formatRental(rental));
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
  * POST /api/rentals/:id/approve
  * Seller approves rental request → APPROVED
  */
@@ -441,6 +464,7 @@ const raiseDispute = async (req, res, next) => {
 module.exports = {
   getMyRentals,
   getMyListingsRentals,
+  getRentalById,
   approveRental,
   rejectRental,
   startInspection,

@@ -4,6 +4,7 @@ import { Search, Menu, X, User, Wrench, ChevronDown, LayoutDashboard, Shield, Us
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/context/UserContext";
 import { useTheme } from "@/context/ThemeContext";
+import { SearchAutocomplete } from "./SearchAutocomplete";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,9 +63,11 @@ export function Navbar() {
           <span className="text-xl font-extrabold tracking-tight text-foreground">Rent<span className="text-primary">Kart</span></span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-1.5 rounded-full border border-border/60 bg-secondary/60 px-4 py-2 text-sm shadow-soft transition-shadow focus-within:shadow-card focus-within:border-primary/30 w-full max-w-[500px]">
-          <Search className="h-4 w-4 text-muted-foreground" />
-          <input placeholder="Search tools..." className="bg-transparent outline-none w-48 placeholder:text-muted-foreground text-foreground" />
+        <div className="hidden md:block w-full max-w-[450px] mx-4 transition-all duration-300 focus-within:max-w-[500px]">
+          <SearchAutocomplete 
+            placeholder="Search for tools..." 
+            containerClassName="rounded-full bg-secondary/50 px-4 py-2 text-sm border border-border/40 focus-within:border-primary/30"
+          />
         </div>
 
         <div className="hidden md:flex items-center gap-0.5">
@@ -194,9 +197,8 @@ export function Navbar() {
 
       {menuOpen && (
         <div className="md:hidden border-t border-border/60 bg-card px-4 py-5 space-y-2 animate-fade-in">
-          <div className="flex items-center gap-2 rounded-xl border border-border/60 bg-secondary/60 px-3 py-2.5 text-sm">
-            <Search className="h-4 w-4 text-muted-foreground" />
-            <input placeholder="Search tools..." className="bg-transparent outline-none w-full placeholder:text-muted-foreground" />
+          <div className="px-1">
+            <SearchAutocomplete placeholder="Search tools..." className="w-full" />
           </div>
 
           {navItems.map((item) => (

@@ -9,12 +9,36 @@ import { Heart, MapPin, Star, Lock, Zap, Trash2 } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { wishlistItems, tools, categories } from "@/lib/mockData";
 import { useToast } from "@/hooks/use-toast";
+import { wishlistAPI } from "@/lib/api";
+import { useEffect } from "react";
 
 const Wishlist = () => {
   const navigate = useNavigate();
   const { currentUser } = useUser();
   const { toast } = useToast();
-  const [wishlist, setWishlist] = useState(wishlistItems.filter(w => w.userId === currentUser?.id));
+  const [wishlist, setWishlist] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchWishlist = async () => {
+      if (!currentUser) return;
+      try {
+        const res = await wishlistAPI.get();
+        if (res.data) {
+          setWishlist(res.data);
+        } else {
+          // Fallback to mock
+          setWishlist(wishlistItems.filter(w => w.userId === currentUser?.id));
+        }
+      } catch (err: any) {
+        console.error("Wishlist error:", err);
+        setWishlist(wishlistItems.filter(w => w.userId === currentUser?.id));
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchWishlist();
+  }, [currentUser]);
 
   // Access control
   if (!currentUser) {
@@ -44,12 +68,22 @@ const Wishlist = () => {
   }
 
   const wishlistTools = wishlist
-    .map(item => tools.find(t => t.id === item.toolId))
-    .filter((tool): tool is typeof tools[0] => tool !== undefined);
+    .map(item => {
+      // If the API returns full tool objects, use them. If it returns just IDs/mapping, find in tools.
+      if (item.tool && typeof item.tool === 'object') return item.tool;
+      const toolId = item.toolId || item.tool;
+      return tools.find(t => t.id === toolId || String(t._id || t.id) === String(toolId));
+    })
+    .filter((tool): tool is any => tool !== undefined);
 
-  const handleRemoveFromWishlist = (toolId: string) => {
-    setWishlist(wishlist.filter(w => w.toolId !== toolId));
-    toast({ title: "Removed", description: "Tool removed from wishlist" });
+  const handleRemoveFromWishlist = async (toolId: string) => {
+    try {
+      await wishlistAPI.remove(toolId);
+      setWishlist(wishlist.filter(w => (w.toolId || w.tool || w._id) !== toolId));
+      toast({ title: "Removed", description: "Tool removed from wishlist" });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message || "Failed to remove", variant: "destructive" });
+    }
   };
 
   const handleQuickRent = (toolId: string) => {
@@ -71,7 +105,11 @@ const Wishlist = () => {
           </p>
         </div>
 
-        {wishlistTools.length > 0 ? (
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-16">
+            <p className="text-muted-foreground">Loading your wishlist...</p>
+          </div>
+        ) : wishlistTools.length > 0 ? (
           <>
             {/* Grid of Wishlist Items */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">

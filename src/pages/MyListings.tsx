@@ -4,7 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Lock, Edit2, Pause, Play, Eye, Trash2, Plus } from "lucide-react";
+import { Lock, Pause, Play, Eye, Trash2, Plus } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { toolsAPI } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
@@ -248,9 +248,9 @@ const MyListings = () => {
                         variant="outline"
                         size="sm"
                         className="flex items-center gap-1"
-                        onClick={() => navigate(`/list-tool?edit=${listingId}`)}
+                        onClick={() => navigate(`/tools/${listingId}`)}
                       >
-                        <Edit2 className="h-3 w-3" /> Edit
+                        <Eye className="h-3 w-3" /> View Details
                       </Button>
                       <Button
                         variant="outline"
@@ -260,7 +260,7 @@ const MyListings = () => {
                       >
                         {statusStr === "Active" ? (
                           <>
-                            <Pause className="h-3 w-3" /> Pause
+                            <Pause className="h-3 w-3" /> Pause Listing
                           </>
                         ) : (
                           <>
@@ -269,14 +269,6 @@ const MyListings = () => {
                         )}
                       </Button>
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full flex items-center gap-1"
-                      onClick={() => navigate(`/tools/${listingId}`)}
-                    >
-                      <Eye className="h-3 w-3" /> View Details
-                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"

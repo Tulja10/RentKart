@@ -3,12 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Star, MessageSquare, Archive, ChevronDown, ChevronUp } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Star, Archive, ChevronDown, ChevronUp } from "lucide-react";
 import { useUser } from "@/context/UserContext";
-import { myRentals, rentalRatings } from "@/lib/mockData";
+import { myRentals } from "@/lib/mockData";
 import { ConditionLog } from "@/components/ConditionLog";
-import { rentalsAPI, reviewsAPI } from "@/lib/api";
+import { rentalsAPI } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 
 const MyOrders = () => {

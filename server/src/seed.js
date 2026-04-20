@@ -168,6 +168,7 @@ const seedData = async () => {
                 "https://images.unsplash.com/photo-1559056199-641a0ac8b8d5?w=600&h=400&fit=crop"
             ],
             owner: rahul._id, location: "Vijay Nagar, Indore",
+            coordinates: { type: "Point", coordinates: [75.8937, 22.7533] }, // ~4km from center
             available: true, status: "Active", views: 124, bookings: 8,
             usageGuide: "1. Insert the correct drill bit for your material.\n2. Set the torque level — high for concrete, medium for wood.\n3. Hold with both hands.\n4. Start at slow speed, then increase.\n5. Wear safety goggles and ear protection.\n6. After use, remove the bit and wipe down the chuck.",
         },
@@ -182,6 +183,7 @@ const seedData = async () => {
                 "https://images.unsplash.com/photo-1552631881-3b63ba6b5d81?w=600&h=400&fit=crop"
             ],
             owner: priya._id, location: "Bhanwarkunj, Indore",
+            coordinates: { type: "Point", coordinates: [75.8672, 22.6897] }, // ~3.5km from center
             available: true, status: "Active", views: 98, bookings: 6,
             usageGuide: "1. Open the ladder fully and lock spreader bars.\n2. Place on flat, stable ground.\n3. Never stand on top two steps.\n4. Maintain 3 points of contact.\n5. Max weight: 120 kg.",
         },
@@ -191,6 +193,7 @@ const seedData = async () => {
             pricePerDay: 250, deposit: 1000, category: "Cleaning", subcategory: "Pressure Washer",
             images: ["https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=600&h=400&fit=crop"],
             owner: amit._id, location: "Rau, Indore",
+            coordinates: { type: "Point", coordinates: [75.8078, 22.6393] }, // ~12km (Matches user's request to have some far for filter testing)
             available: false, status: "Inactive", views: 120, bookings: 5,
         },
         {
@@ -204,6 +207,7 @@ const seedData = async () => {
                 "https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?w=600&h=400&fit=crop"
             ],
             owner: sneha._id, location: "MG Road, Indore",
+            coordinates: { type: "Point", coordinates: [75.8577, 22.7196] }, // CENTER (0km)
             available: true, status: "Active", views: 134, bookings: 9,
             usageGuide: "1. Clamp the workpiece securely.\n2. Set blade depth to 5mm more than material thickness.\n3. Wait for full blade speed before cutting.\n4. Follow the guide line.\n5. Always wear safety goggles and hearing protection.",
         },
@@ -217,6 +221,7 @@ const seedData = async () => {
                 "https://images.unsplash.com/photo-1609408059192-e2f7e9c70a47?w=600&h=400&fit=crop"
             ],
             owner: rahul._id, location: "Vijay Nagar, Indore",
+            coordinates: { type: "Point", coordinates: [75.8937, 22.7533] },
             available: true, status: "Active", views: 87, bookings: 5,
         },
         {
@@ -225,6 +230,7 @@ const seedData = async () => {
             pricePerDay: 180, deposit: 600, category: "Power Tools", subcategory: "Grinder",
             images: ["https://images.unsplash.com/photo-1530124566582-a45a7c78ec43?w=600&h=400&fit=crop"],
             owner: priya._id, location: "Khajrana, Indore",
+            coordinates: { type: "Point", coordinates: [75.9015, 22.7305] }, // ~5km
             available: true, status: "Active", views: 78, bookings: 4,
             usageGuide: "1. Attach the correct disc.\n2. Ensure the guard is positioned.\n3. Hold with both hands.\n4. Let the disc reach full speed.\n5. ALWAYS wear face shield, gloves, and ear protection.",
         },
@@ -234,6 +240,7 @@ const seedData = async () => {
             pricePerDay: 60, deposit: 200, category: "Electrical", subcategory: "Multimeter",
             images: ["https://images.unsplash.com/photo-1555664424-778a1e5e1b48?w=600&h=400&fit=crop"],
             owner: sneha._id, location: "Sudama Nagar, Indore",
+            coordinates: { type: "Point", coordinates: [75.8276, 22.7011] }, // ~3.5km 
             available: true, status: "Active", views: 68, bookings: 4,
         },
         {
@@ -242,6 +249,7 @@ const seedData = async () => {
             pricePerDay: 300, deposit: 1500, category: "Garden", subcategory: "Lawn Mower",
             images: ["https://images.unsplash.com/photo-1590212151175-e31b2a227e6d?w=600&h=400&fit=crop"],
             owner: rahul._id, location: "Palasia, Indore",
+            coordinates: { type: "Point", coordinates: [75.8839, 22.7244] }, // ~3km
             available: true, status: "Active", views: 156, bookings: 4,
         },
         {
@@ -250,6 +258,7 @@ const seedData = async () => {
             pricePerDay: 120, deposit: 400, category: "Painting", subcategory: "Spray Gun",
             images: ["https://images.unsplash.com/photo-1562259929-b4e1fd3aef09?w=600&h=400&fit=crop"],
             owner: amit._id, location: "Nanda Nagar, Indore",
+            coordinates: { type: "Point", coordinates: [75.8752, 22.7481] }, // ~4km
             available: true, status: "Active", views: 92, bookings: 4,
         },
         {
@@ -258,6 +267,7 @@ const seedData = async () => {
             pricePerDay: 50, deposit: 150, category: "Plumbing", subcategory: "Pipe Wrench",
             images: ["https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?w=600&h=400&fit=crop"],
             owner: priya._id, location: "Geeta Bhawan, Indore",
+            coordinates: { type: "Point", coordinates: [75.8784, 22.7150] }, // ~2km
             available: true, status: "Active", views: 45, bookings: 2,
         },
         {
@@ -266,6 +276,7 @@ const seedData = async () => {
             pricePerDay: 120, deposit: 500, category: "Ladders", subcategory: "Extension Ladder",
             images: ["https://images.unsplash.com/photo-1632923057155-1709362a2f04?w=600&h=400&fit=crop"],
             owner: sneha._id, location: "Lokmanya Nagar, Indore",
+            coordinates: { type: "Point", coordinates: [75.8450, 22.7050] }, // ~2.5km
             available: true, status: "Active", views: 105, bookings: 5,
         },
         {
@@ -274,6 +285,7 @@ const seedData = async () => {
             pricePerDay: 180, deposit: 600, category: "Cleaning", subcategory: "Steam Cleaner",
             images: ["https://images.unsplash.com/photo-1563453392212-326f5e854473?w=600&h=400&fit=crop"],
             owner: rahul._id, location: "Vijay Nagar, Indore",
+            coordinates: { type: "Point", coordinates: [75.8937, 22.7533] },
             available: true, status: "Active", views: 112, bookings: 7,
         },
         {
@@ -282,6 +294,7 @@ const seedData = async () => {
             pricePerDay: 100, deposit: 350, category: "Power Tools", subcategory: "Sander",
             images: ["https://images.unsplash.com/photo-1590479773265-7464e5d48118?w=600&h=400&fit=crop"],
             owner: amit._id, location: "Rajwada, Indore",
+            coordinates: { type: "Point", coordinates: [75.8550, 22.7180] }, // ~0.5km
             available: false, status: "Active", views: 71, bookings: 2,
         },
         {
@@ -290,6 +303,7 @@ const seedData = async () => {
             pricePerDay: 140, deposit: 450, category: "Garden", subcategory: "Hedge Trimmer",
             images: ["https://images.unsplash.com/photo-1592419044706-39796d40f98c?w=600&h=400&fit=crop"],
             owner: priya._id, location: "Tejaji Nagar, Indore",
+            coordinates: { type: "Point", coordinates: [75.8850, 22.6650] }, // ~7km
             available: true, status: "Active", views: 56, bookings: 3,
         },
         {
@@ -298,6 +312,7 @@ const seedData = async () => {
             pricePerDay: 40, deposit: 150, category: "Electrical", subcategory: "Soldering Iron",
             images: ["https://images.unsplash.com/photo-1588599376442-6c4c1fc8a514?w=600&h=400&fit=crop"],
             owner: sneha._id, location: "Yeshwant Niwas, Indore",
+            coordinates: { type: "Point", coordinates: [75.8710, 22.7230] }, // ~1.5km
             available: true, status: "Active", views: 42, bookings: 1,
         },
         {
@@ -306,6 +321,7 @@ const seedData = async () => {
             pricePerDay: 60, deposit: 200, category: "Painting", subcategory: "Roller Set",
             images: ["https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=600&h=400&fit=crop"],
             owner: rahul._id, location: "Vijay Nagar, Indore",
+            coordinates: { type: "Point", coordinates: [75.8937, 22.7533] },
             available: true, status: "Active", views: 65, bookings: 3,
         },
     ];

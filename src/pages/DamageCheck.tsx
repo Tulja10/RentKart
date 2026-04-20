@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -7,13 +7,61 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { AlertCircle, ArrowLeft, RotateCcw, Clock } from "lucide-react";
 import { myRentals } from "@/lib/mockData";
+import { rentalsAPI } from "@/lib/api";
+import { useToast } from "@/hooks/use-toast";
 
 const DamageCheck = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { toast } = useToast();
   const rentalId = searchParams.get("rentalId");
-  const rental = myRentals.find(r => r.id === rentalId);
+  const [rental, setRental] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+
+  useEffect(() => {
+    const fetchRental = async () => {
+      if (!rentalId) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        // 1. Check mocks first
+        const mockRental = myRentals.find(r => r.id === rentalId);
+        if (mockRental) {
+          setRental(mockRental);
+          setLoading(false);
+          return;
+        }
+
+        // 2. Fetch from API
+        const res = await rentalsAPI.getById(rentalId);
+        if (res.data) {
+          setRental(res.data);
+        }
+      } catch (err) {
+        console.error("Error fetching rental for return:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchRental();
+  }, [rentalId]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Navbar />
+        <div className="container mx-auto flex-1 px-4 py-8 max-w-3xl flex items-center justify-center">
+          <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mb-2"></div>
+          <p className="text-muted-foreground ml-3">Loading rental details...</p>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!rental) {
     return (
@@ -36,7 +84,10 @@ const DamageCheck = () => {
     );
   }
 
-  if (rental.status !== "BORROWED") {
+  // Handle both mock status and API status
+  const currentStatus = rental.status;
+  
+  if (currentStatus !== "BORROWED") {
     return (
       <div className="min-h-screen flex flex-col bg-background">
         <Navbar />
@@ -46,7 +97,7 @@ const DamageCheck = () => {
               <AlertCircle className="h-12 w-12 text-warning mx-auto mb-4" />
               <h2 className="text-lg font-semibold mb-2">Cannot Return This Rental</h2>
               <p className="text-sm text-muted-foreground mb-4">
-                This item cannot be returned at this time. Current status: {rental.status}
+                This item cannot be returned at this time. Current status: {currentStatus}
               </p>
               <Button onClick={() => navigate("/my-rentals")} variant="outline">
                 <ArrowLeft className="h-4 w-4 mr-2" /> Back to My Rentals
@@ -59,15 +110,29 @@ const DamageCheck = () => {
     );
   }
 
-  const handleInitiateReturn = () => {
+  const handleInitiateReturn = async () => {
     setIsProcessing(true);
-    // Mark rental as returned after a brief delay
-    setTimeout(() => {
-      rental.status = "RETURNED";
-      rental.returnConditionPending = true;
-      alert("✓ Return initiated! The owner will verify the condition and process your deposit refund.");
-      navigate("/my-rentals");
-    }, 500);
+    
+    try {
+      if (rental.id && rental.id.startsWith('r')) {
+        // Mock data logic
+        setTimeout(() => {
+          rental.status = "RETURNED";
+          rental.returnConditionPending = true;
+          toast({ title: "Success", description: "Return initiated! The owner will verify the condition." });
+          navigate("/my-rentals");
+        }, 800);
+      } else {
+        // API logic
+        await rentalsAPI.returnTool(rentalId || rental.id);
+        toast({ title: "Success", description: "Return initiated! The owner will verify the condition." });
+        navigate("/my-rentals");
+      }
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "destructive" });
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   return (

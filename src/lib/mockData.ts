@@ -358,18 +358,18 @@ export const tools: Tool[] = [
   {
     id: "t6", name: "Makita Angle Grinder", description: "Heavy-duty angle grinder for cutting and grinding metal.", pricePerDay: 180, deposit: 600, category: "Power Tools", subcategory: "Grinder",
     images: ["https://images.unsplash.com/photo-1530124566582-a45a7c78ec43?w=600&h=400&fit=crop"],
-    owner: owners[1], distance: 4.2, available: true, location: "Khajrana, Indore",
+    owner: owners[1], distance: 4.5, available: true, location: "Khajrana, Indore",
     usageGuide: "1. Attach the correct disc — cutting disc for cutting, grinding disc for grinding.\n2. Ensure the guard is properly positioned.\n3. Hold with both hands, brace against the workpiece.\n4. Let the disc reach full speed before contact.\n5. Move along the cut line slowly and steadily.\n6. ALWAYS wear face shield, gloves, and ear protection.",
   },
   {
     id: "t7", name: "Digital Multimeter", description: "Professional digital multimeter for electrical testing and diagnostics.", pricePerDay: 60, deposit: 200, category: "Electrical", subcategory: "Multimeter",
     images: ["https://images.unsplash.com/photo-1555664424-778a1e5e1b48?w=600&h=400&fit=crop"],
-    owner: owners[3], distance: 2.1, available: true, location: "Sudama Nagar, Indore",
+    owner: owners[3], distance: 1.5, available: true, location: "Sudama Nagar, Indore",
   },
   {
     id: "t8", name: "Honda Lawn Mower", description: "Petrol-powered lawn mower for medium to large gardens.", pricePerDay: 300, deposit: 1500, category: "Garden", subcategory: "Lawn Mower",
     images: ["https://images.unsplash.com/photo-1590212151175-e31b2a227e6d?w=600&h=400&fit=crop"],
-    owner: owners[0], distance: 3.0, available: true, location: "Palasia, Indore",
+    owner: owners[0], distance: 6.5, available: true, location: "Palasia, Indore",
   },
   {
     id: "t9", name: "Paint Spray Gun", description: "HVLP spray gun for smooth, even paint application on walls and furniture.", pricePerDay: 120, deposit: 400, category: "Painting", subcategory: "Spray Gun",
@@ -399,17 +399,17 @@ export const tools: Tool[] = [
   {
     id: "t14", name: "Hedge Trimmer Electric", description: "Electric hedge trimmer for shaping hedges and shrubs.", pricePerDay: 140, deposit: 450, category: "Garden", subcategory: "Hedge Trimmer",
     images: ["https://images.unsplash.com/photo-1592419044706-39796d40f98c?w=600&h=400&fit=crop"],
-    owner: owners[1], distance: 4.5, available: true, location: "Tejaji Nagar, Indore",
+    owner: owners[1], distance: 4.8, available: true, location: "Tejaji Nagar, Indore",
   },
   {
     id: "t15", name: "Soldering Iron Kit", description: "60W adjustable temperature soldering iron with accessories.", pricePerDay: 40, deposit: 150, category: "Electrical", subcategory: "Soldering Iron",
     images: ["https://images.unsplash.com/photo-1588599376442-6c4c1fc8a514?w=600&h=400&fit=crop"],
-    owner: owners[3], distance: 2.0, available: true, location: "Yeshwant Niwas, Indore",
+    owner: owners[3], distance: 5.8, available: true, location: "Yeshwant Niwas, Indore",
   },
   {
     id: "t16", name: "Paint Roller Set Pro", description: "Professional paint roller set with extension pole and multiple sleeves.", pricePerDay: 60, deposit: 200, category: "Painting", subcategory: "Roller Set",
     images: ["https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=600&h=400&fit=crop"],
-    owner: owners[0], distance: 1.3, available: true, location: "Vijay Nagar, Indore",
+    owner: owners[0], distance: 0.3, available: true, location: "Vijay Nagar, Indore",
   },
 ];
 
@@ -458,13 +458,23 @@ export const myRentals: Rental[] = [
     depositDeduction: { percentage: 10, reason: "Minor damage - small dent on housing", recordedAt: "2026-03-13 14:00", recordedBy: "u2" },
     depositRefundAmount: 900,
   },
-  { id: "r8", tool: tools[7], status: "RETURNED", depositStatus: "RELEASED", startDate: "2026-02-28", endDate: "2026-03-03", totalPrice: 1200, amountDeposited: 1500, borrower: borrowers[0],
-    pickupCondition: { status: "GOOD", damageLevel: "NONE", images: [], timestamp: "2026-02-28 10:00", recordedBy: "current-user-id", recordedByName: "You" },
-    pickupConditionPending: false,
-    returnCondition: { status: "GOOD", damageLevel: "NONE", images: [], timestamp: "2026-03-03 15:00", recordedBy: "u4", recordedByName: "Sneha Reddy" },
-    returnConditionPending: false,
-    depositDeduction: { percentage: 0, recordedAt: "2026-03-03 15:00", recordedBy: "u4" },
-    depositRefundAmount: 1500,
+  { 
+    id: "r-hist-1", tool: tools[2], status: "COMPLETED", depositStatus: "RELEASED", startDate: "2026-03-10", endDate: "2026-03-12", totalPrice: 400, amountDeposited: 1000, 
+    borrower: borrowers[0], completedAt: "2026-03-13",
+    pickupCondition: { status: "GOOD", damageLevel: "NONE", images: [], timestamp: "2026-03-10 10:00", recordedBy: "current-user", recordedByName: "You" },
+    returnCondition: { status: "GOOD", damageLevel: "NONE", images: [], timestamp: "2026-03-12 18:00", recordedBy: "u2", recordedByName: "Priya Patel" }
+  },
+  { 
+    id: "r-hist-2", tool: tools[5], status: "RETURNED", depositStatus: "RELEASED", startDate: "2026-02-25", endDate: "2026-03-01", totalPrice: 900, amountDeposited: 600, 
+    borrower: borrowers[0], returnedAt: "2026-03-01",
+    pickupCondition: { status: "GOOD", damageLevel: "NONE", images: [], timestamp: "2026-02-25 09:30", recordedBy: "current-user", recordedByName: "You" },
+    returnCondition: { status: "GOOD", damageLevel: "NONE", images: [], timestamp: "2026-03-01 17:00", recordedBy: "u1", recordedByName: "Rahul Sharma" }
+  },
+  { 
+    id: "r-hist-3", tool: tools[8], status: "COMPLETED", depositStatus: "RELEASED", startDate: "2026-02-10", endDate: "2026-02-12", totalPrice: 240, amountDeposited: 400, 
+    borrower: borrowers[0], completedAt: "2026-02-14",
+    pickupCondition: { status: "GOOD", damageLevel: "NONE", images: [], timestamp: "2026-02-10 11:00", recordedBy: "current-user", recordedByName: "You" },
+    returnCondition: { status: "GOOD", damageLevel: "NONE", images: [], timestamp: "2026-02-12 16:30", recordedBy: "u3", recordedByName: "Amit Singh" }
   },
 ];
 

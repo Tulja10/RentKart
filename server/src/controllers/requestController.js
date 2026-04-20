@@ -24,6 +24,10 @@ const createRequest = async (req, res, next) => {
     const { toolId, proposedPrice, startDate, endDate, message } = req.body;
 
     // Validate tool exists
+    const mongoose = require('mongoose');
+    if (!mongoose.Types.ObjectId.isValid(toolId)) {
+      return error(res, 'Tool not found or invalid tool id', 404);
+    }
     const tool = await Tool.findById(toolId).populate('owner', 'name');
     if (!tool) {
       return error(res, 'Tool not found', 404);
@@ -37,6 +41,24 @@ const createRequest = async (req, res, next) => {
     // Check availability
     if (!tool.available || tool.status !== 'Active') {
       return error(res, 'This tool is not available for rental', 400);
+    }
+    
+    // Check if dates conflict with unavailable dates
+    const startObj = new Date(startDate);
+    startObj.setUTCHours(0,0,0,0);
+    const endObj = new Date(endDate);
+    endObj.setUTCHours(23,59,59,999);
+    
+    if (tool.unavailableDates && tool.unavailableDates.length > 0) {
+      const isBlocked = tool.unavailableDates.some(blockedStr => {
+         const bDateStr = blockedStr.split('T')[0];
+         const sDateStr = startDate.split('T')[0];
+         const eDateStr = endDate.split('T')[0];
+         return bDateStr >= sDateStr && bDateStr <= eDateStr;
+      });
+      if (isBlocked) {
+        return error(res, 'Selected dates are blocked by the owner', 400);
+      }
     }
 
     // Set expiry to 24 hours from now

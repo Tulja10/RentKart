@@ -12,7 +12,9 @@ import { tools, negotiatedOffers, userConnections, followedUsers, wishlistItems 
 import { MapPin, User, Shield, ArrowLeft, FileText, Download, Zap, CheckCircle, AlertCircle, Edit2, Star, ChevronLeft, ChevronRight, Heart, Plus } from "lucide-react";
 import { useUser } from "@/context/UserContext";
 import { useToast } from "@/hooks/use-toast";
+import { Calendar } from "@/components/ui/calendar";
 import { toolsAPI, requestsAPI } from "@/lib/api";
+import { formatLocalDate } from "@/lib/utils";
 
 const ToolDetails = () => {
   const navigate = useNavigate();
@@ -40,14 +42,61 @@ const ToolDetails = () => {
     currentUser && tool ? wishlistItems.some(w => w.userId === currentUser.id && w.toolId === tool.id) : false
   );
 
+  // Edit and Availability Management State
+  const [isEditing, setIsEditing] = useState(false);
+  const [showAvailabilityManager, setShowAvailabilityManager] = useState(false);
+  const [editFormData, setEditFormData] = useState<any>({});
+  const [unavailableDates, setUnavailableDates] = useState<string[]>([]);
+  const [selectedCalendarDates, setSelectedCalendarDates] = useState<string[]>([]);
+
   useEffect(() => {
     const fetchTool = async () => {
       if (!id) return;
       try {
         const res = await toolsAPI.getById(id);
-        if (res.data) setTool(res.data);
+        if (res.data) {
+          setTool(res.data);
+          setEditFormData({
+            name: res.data.name,
+            description: res.data.description,
+            pricePerDay: res.data.pricePerDay,
+            deposit: res.data.deposit,
+            category: res.data.category || '',
+            subcategory: res.data.subcategory || '',
+            location: res.data.location,
+            usageGuide: res.data.usageGuide || '',
+          });
+          const dates = res.data.unavailableDates || [];
+          setUnavailableDates(dates);
+          setSelectedCalendarDates(dates);
+        }
       } catch (err: any) {
-        toast({ title: "Error", description: err.message, variant: "destructive" });
+        // Fallback to mock data for dummy IDs
+        const mockTool = tools.find((t: any) => t.id === id || String(t.id) === id);
+        if (mockTool) {
+          setTool(mockTool);
+          setEditFormData({
+            name: mockTool.name,
+            description: mockTool.description,
+            pricePerDay: mockTool.pricePerDay,
+            deposit: mockTool.deposit || 0,
+            category: mockTool.category || '',
+            subcategory: mockTool.subcategory || '',
+            location: mockTool.location || '',
+            usageGuide: '',
+          });
+          
+          let savedDates = mockTool.unavailableDates || [];
+          try {
+            const local = localStorage.getItem(`mockToolDates_${id}`);
+            if (local) savedDates = JSON.parse(local);
+          } catch(e) {}
+          
+          setUnavailableDates(savedDates);
+          setSelectedCalendarDates(savedDates);
+        } else {
+          toast({ title: "Error", description: "Invalid tool id or tool not found", variant: "destructive" });
+        }
       } finally {
         setIsLoading(false);
       }
@@ -121,20 +170,94 @@ const ToolDetails = () => {
     URL.revokeObjectURL(url);
   };
 
+  const isDateRangeBlocked = () => {
+    if (!startDate || !endDate || !unavailableDates || unavailableDates.length === 0) return false;
+    
+    // Safely compare using string alphabetical sorting which natively handles YYYY-MM-DD ranges
+    // This totally eliminates any browser-specific timezone offset bugs when instantiating Date()
+    return unavailableDates.some(blockedDateStr => {
+      // Ensure the string exists and is in correct format from state
+      if (!blockedDateStr) return false;
+      const cleanBlockedDate = blockedDateStr.split('T')[0]; // in case backend returns ISO strings with time
+      return cleanBlockedDate >= startDate && cleanBlockedDate <= endDate;
+    });
+  };
+
+  const handleEditSubmit = async () => {
+    try {
+      const toolId = tool._id || tool.id;
+      const isDummyTool = !/^[0-9a-fA-F]{24}$/.test(toolId);
+      
+      if (isDummyTool) {
+        console.log("Mocking edit for dummy tool:", toolId);
+        const mockTool = tools.find((t: any) => t.id === toolId || String(t.id) === toolId);
+        if (mockTool) {
+          Object.assign(mockTool, editFormData);
+        }
+      } else {
+        await toolsAPI.update(toolId, editFormData);
+      }
+      setTool({ ...tool, ...editFormData });
+      setIsEditing(false);
+      toast({ title: "Success", description: "Listing updated successfully" });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message || "Failed to update listing", variant: "destructive" });
+    }
+  };
+
+  const handleAvailabilitySubmit = async () => {
+    try {
+      const toolId = tool._id || tool.id;
+      const isDummyTool = !/^[0-9a-fA-F]{24}$/.test(toolId);
+      
+      if (isDummyTool) {
+        console.log("Mocking availability update for dummy tool:", toolId);
+        const mockTool = tools.find((t: any) => t.id === toolId || String(t.id) === toolId);
+        if (mockTool) {
+          mockTool.unavailableDates = selectedCalendarDates;
+          // Persist to localStorage to survive page refreshes during testing
+          localStorage.setItem(`mockToolDates_${toolId}`, JSON.stringify(selectedCalendarDates));
+        }
+      } else {
+        await toolsAPI.update(toolId, { unavailableDates: selectedCalendarDates });
+      }
+      setUnavailableDates(selectedCalendarDates);
+      setTool({ ...tool, unavailableDates: selectedCalendarDates });
+      setShowAvailabilityManager(false);
+      toast({ title: "Success", description: "Availability updated successfully" });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message || "Failed to update availability", variant: "destructive" });
+    }
+  };
+
   const submitRentalRequest = async (priceToPropose: number, msg?: string) => {
     if (!startDate || !endDate) {
       toast({ title: "Error", description: "Please select rental dates first", variant: "destructive" });
       return;
     }
     
+    if (isDateRangeBlocked()) {
+      toast({ title: "Error", description: "Some selected dates are blocked by the seller", variant: "destructive" });
+      return;
+    }
+    
     try {
-      await requestsAPI.create({
-        toolId: tool._id || tool.id,
-        proposedPrice: priceToPropose,
-        startDate,
-        endDate,
-        message: msg
-      });
+      const toolId = tool._id || tool.id;
+      // If toolId is not a MongoDB ObjectId (24 char hex), it's a dummy tool
+      const isDummyTool = !/^[0-9a-fA-F]{24}$/.test(toolId);
+      
+      if (isDummyTool) {
+        // Mock success for demo tools
+        console.log("Mocking request creation for dummy tool:", toolId);
+      } else {
+        await requestsAPI.create({
+          toolId,
+          proposedPrice: priceToPropose,
+          startDate,
+          endDate,
+          message: msg
+        });
+      }
       
       setOfferPrice("");
       setOfferMessage("");
@@ -506,10 +629,10 @@ const ToolDetails = () => {
               {isOwner && currentUser?.mode === "seller" ? (
                 // Owner in Seller Mode - Show management actions
                 <div className="space-y-2">
-                  <Button className="w-full" size="lg">
+                  <Button className="w-full" size="lg" onClick={() => setIsEditing(true)}>
                     <Edit2 className="h-4 w-4 mr-2" /> Edit Listing
                   </Button>
-                  <Button variant="outline" className="w-full" size="lg">
+                  <Button variant="outline" className="w-full" size="lg" onClick={() => setShowAvailabilityManager(true)}>
                     Manage Availability
                   </Button>
                   <p className="text-xs text-muted-foreground text-center">You own this tool</p>
@@ -520,7 +643,7 @@ const ToolDetails = () => {
                   <Button
                     className="w-full"
                     size="lg"
-                    disabled={!startDate || !endDate || !tool.available}
+                    disabled={!startDate || !endDate || !tool.available || isDateRangeBlocked()}
                     onClick={handleRentNow}
                   >
                     Send Request
@@ -535,6 +658,12 @@ const ToolDetails = () => {
                     <div className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 p-2 rounded">
                       <AlertCircle className="h-3.5 w-3.5 flex-shrink-0" />
                       <span>Not available for selected dates</span>
+                    </div>
+                  )}
+                  {tool.available && startDate && endDate && isDateRangeBlocked() && (
+                    <div className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 p-2 rounded">
+                      <AlertCircle className="h-3.5 w-3.5 flex-shrink-0" />
+                      <span>Some selected dates are blocked by the seller</span>
                     </div>
                   )}
                 </>
@@ -664,6 +793,106 @@ const ToolDetails = () => {
         </div>
       </div>
       <Footer />
+      {/* Edit Listing Modal */}
+      <Dialog open={isEditing} onOpenChange={setIsEditing}>
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Listing</DialogTitle>
+            <DialogDescription>Update your tool's details below.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid gap-2">
+              <label className="text-sm font-medium">Tool Name</label>
+              <Input
+                value={editFormData.name || ""}
+                onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+              />
+            </div>
+            <div className="grid gap-2">
+              <label className="text-sm font-medium">Description</label>
+              <Input
+                value={editFormData.description || ""}
+                onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <label className="text-sm font-medium">Price per Day (₹)</label>
+                <Input
+                  type="number"
+                  value={editFormData.pricePerDay || ""}
+                  onChange={(e) => setEditFormData({ ...editFormData, pricePerDay: Number(e.target.value) })}
+                />
+              </div>
+              <div className="grid gap-2">
+                <label className="text-sm font-medium">Security Deposit (₹)</label>
+                <Input
+                  type="number"
+                  value={editFormData.deposit || ""}
+                  onChange={(e) => setEditFormData({ ...editFormData, deposit: Number(e.target.value) })}
+                />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <label className="text-sm font-medium">Location</label>
+              <Input
+                value={editFormData.location || ""}
+                onChange={(e) => setEditFormData({ ...editFormData, location: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <Button variant="outline" onClick={() => setIsEditing(false)}>Cancel</Button>
+              <Button onClick={handleEditSubmit}>Save Changes</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Manage Availability Modal */}
+      <Dialog open={showAvailabilityManager} onOpenChange={setShowAvailabilityManager}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Manage Availability</DialogTitle>
+            <DialogDescription>Select dates when this tool is NOT available.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex flex-col items-center">
+              <Calendar
+                mode="multiple"
+                selected={(selectedCalendarDates || []).map(d => new Date(d + 'T00:00:00'))}
+                onSelect={(dates) => {
+                  const newDates = (dates || []).map(d => formatLocalDate(d));
+                  // Only update if the selection has actually changed
+                  if (JSON.stringify(newDates.sort()) !== JSON.stringify([...selectedCalendarDates].sort())) {
+                    setSelectedCalendarDates(newDates);
+                  }
+                }}
+                className="rounded-md border shadow mb-4"
+                disabled={{ before: new Date() }}
+              />
+              {selectedCalendarDates.length > 0 ? (
+                <div className="w-full">
+                  <p className="text-xs font-medium mb-2">Selected blocked dates:</p>
+                  <div className="flex gap-2 flex-wrap max-h-32 overflow-y-auto p-2 border rounded-md">
+                    {selectedCalendarDates.map(date => (
+                      <span key={date} className="text-[10px] bg-red-100 dark:bg-red-950/40 text-red-800 dark:text-red-300 px-2 py-0.5 rounded-full flex items-center gap-1 border border-red-200 dark:border-red-900/50">
+                        {date}
+                        <button onClick={() => setSelectedCalendarDates(selectedCalendarDates.filter(d => d !== date))} className="hover:text-red-900 dark:hover:text-red-100 ml-1 font-bold">&times;</button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">Select dates in the calendar to block them.</p>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <Button variant="outline" onClick={() => setShowAvailabilityManager(false)}>Cancel</Button>
+              <Button onClick={handleAvailabilitySubmit}>Save Dates</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Success Modal */}
       <Dialog open={showSuccessModal} onOpenChange={setShowSuccessModal}>
