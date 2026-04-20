@@ -2,6 +2,11 @@
  * RentKart Backend — Main Entry Point
  * Express server with MongoDB Atlas via Mongoose
  */
+
+// Force Google DNS to fix ISP SRV resolution issues
+const dns = require('dns');
+dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
+
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');

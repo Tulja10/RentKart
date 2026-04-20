@@ -1,4 +1,6 @@
 require("dotenv").config({ path: __dirname + '/../.env' });
+const dns = require('dns');
+dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
@@ -125,10 +127,16 @@ const seedData = async () => {
         password,
         phone: "8765432100",
         location: "Palasia, Indore",
-        isSeller: false,
+        isSeller: true,
         emailVerified: true,
         phoneVerified: true,
-        trustScores: { sellerScore: 0, buyerScore: 72 },
+        sellerProfile: {
+            isRegistered: true,
+            verificationStatus: 'verified',
+            bankAccountLinked: true,
+            totalEarnings: 1200,
+        },
+        trustScores: { sellerScore: 70, buyerScore: 72 },
         totalRentals: 12,
         completedRentals: 11,
         damageReports: 1,
@@ -140,10 +148,16 @@ const seedData = async () => {
         password,
         phone: "8765432101",
         location: "Sudama Nagar, Indore",
-        isSeller: false,
+        isSeller: true,
         emailVerified: true,
         phoneVerified: true,
-        trustScores: { sellerScore: 0, buyerScore: 45 },
+        sellerProfile: {
+            isRegistered: true,
+            verificationStatus: 'pending',
+            bankAccountLinked: false,
+            totalEarnings: 300,
+        },
+        trustScores: { sellerScore: 40, buyerScore: 45 },
         totalRentals: 3,
         completedRentals: 2,
         damageReports: 1,

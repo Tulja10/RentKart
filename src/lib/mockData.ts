@@ -86,6 +86,7 @@ export interface ChatMessage {
 
 export interface Rental {
   id: string;
+  _id?: string; // For MongoDB compatibility
   tool: Tool;
   status: RentalStatus;
   depositStatus: DepositStatus;
@@ -102,6 +103,8 @@ export interface Rental {
   returnConditionPending?: boolean; // true if owner hasn't verified return condition yet
   depositDeduction?: DepositDeduction;
   depositRefundAmount?: number; // calculated amount to be refunded after deductions
+  completedAt?: string;
+  returnedAt?: string;
 }
 
 // Helper function to compare conditions and detect new damage
@@ -425,8 +428,20 @@ export const myRentals: Rental[] = [
       { id: "m3", senderId: "u1", senderName: "Rahul Sharma", text: "Perfect, see you then!", timestamp: "2026-04-09 11:00" },
     ],
   },
-  { id: "r3", tool: tools[4], status: "REQUESTED", depositStatus: "LOCKED", startDate: "2026-04-15", endDate: "2026-04-17", totalPrice: 200, amountDeposited: 400, borrower: borrowers[0] },
-  { id: "r4", tool: tools[3], status: "APPROVED", depositStatus: "LOCKED", startDate: "2026-04-20", endDate: "2026-04-23", totalPrice: 600, amountDeposited: 800, borrower: borrowers[1] },
+  { id: "r3", tool: tools[4], status: "REQUESTED", depositStatus: "LOCKED", startDate: "2026-04-15", endDate: "2026-04-17", totalPrice: 200, amountDeposited: 400, borrower: borrowers[0],
+    chatMessages: [
+      { id: "m10", senderId: "me", senderName: "You", text: "Hi! I'd like to rent the Stanley Toolkit for 2 days.", timestamp: "2026-04-14 09:00" },
+      { id: "m11", senderId: "u1", senderName: "Rahul Sharma", text: "Sure, I'll review your request shortly.", timestamp: "2026-04-14 09:30" },
+    ],
+  },
+  { id: "r4", tool: tools[3], status: "APPROVED", depositStatus: "LOCKED", startDate: "2026-04-20", endDate: "2026-04-23", totalPrice: 600, amountDeposited: 800, borrower: borrowers[1],
+    chatMessages: [
+      { id: "m20", senderId: "u4", senderName: "Sneha Reddy", text: "Your request for the Circular Saw is approved! 🎉", timestamp: "2026-04-19 14:00" },
+      { id: "m21", senderId: "me", senderName: "You", text: "Awesome! When can I pick it up?", timestamp: "2026-04-19 14:15" },
+      { id: "m22", senderId: "u4", senderName: "Sneha Reddy", text: "Anytime after 10 AM tomorrow at MG Road. I'll keep it ready.", timestamp: "2026-04-19 14:20" },
+      { id: "m23", senderId: "me", senderName: "You", text: "Perfect, I'll be there by 11 AM. Thanks!", timestamp: "2026-04-19 14:25" },
+    ],
+  },
 
   // Past rentals
   { id: "r2", tool: tools[1], status: "RETURNED", depositStatus: "LOCKED", startDate: "2026-04-01", endDate: "2026-04-03", totalPrice: 160, amountDeposited: 300, borrower: borrowers[0],
