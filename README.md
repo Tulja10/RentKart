@@ -32,4 +32,8 @@ RentKart provides a **secure, structured platform** where users can:
 - ⭐ **Trust & Reputation System**  
 - 🔁 **Complete Rental Lifecycle (FSM)**  
   `Request → Approval → Active → Return → Settlement`  
-- 👤 **Dual Mode:** Buyer + Seller in one platform  
+- 👤 **Dual Mode:** Buyer + Seller in one platform
+
+## You can check out the website using below links:
+https://lnkd.in/dXZfpuAA
+https://rentkart.vercel.app/
